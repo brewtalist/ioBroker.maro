@@ -1,0 +1,454 @@
+{
+    "i18n": true,
+    "type": "tabs",
+    "items": {
+        "tabConnection": {
+            "type": "panel",
+            "label": "tabConnection",
+            "items": {
+                "host": {
+                    "type": "text",
+                    "label": "lblHost",
+                    "help": "hlpHost",
+                    "validator": "!!data.host && data.host.trim().length > 0",
+                    "validatorErrorText": "errHost",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4
+                },
+                "token": {
+                    "type": "password",
+                    "label": "lblToken",
+                    "help": "hlpToken",
+                    "visible": true,
+                    "validator": "!!data.token && data.token.trim().length > 0",
+                    "validatorErrorText": "errToken",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4
+                },
+                "_hintToken": {
+                    "type": "staticText",
+                    "text": "txtTokenWhere",
+                    "newLine": true,
+                    "xs": 12
+                },
+                "_testConnection": {
+                    "type": "sendTo",
+                    "command": "testConnection",
+                    "label": "btnTest",
+                    "jsonData": "{\"host\": \"${data.host}\", \"port\": \"${data.port}\", \"token\": \"${data.token}\", \"fingerprint\": \"${data.certFingerprint}\"}",
+                    "variant": "outlined",
+                    "showProcess": true,
+                    "disabled": "!data.host || !data.token",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4
+                },
+                "_hintSwitchOn": {
+                    "type": "staticText",
+                    "text": "txtSwitchOn",
+                    "newLine": true,
+                    "xs": 12
+                }
+            }
+        },
+        "tabCertificate": {
+            "type": "panel",
+            "label": "tabCertificate",
+            "items": {
+                "certFingerprint": {
+                    "type": "text",
+                    "label": "lblFingerprint",
+                    "help": "hlpFingerprint",
+                    "validator": "(data.certFingerprint || '').toUpperCase().replace(/[^0-9A-F]/g, '').length === 64",
+                    "validatorErrorText": "errFingerprint",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 10
+                },
+                "_hintCustom": {
+                    "type": "staticText",
+                    "text": "txtCustomCert",
+                    "hidden": "(data.certFingerprint || '').toUpperCase().replace(/[^0-9A-F]/g, '') === '657BDD8DFC77531AE9A49C7DC5AC601FF20236316485E9833E72461587A6422E'",
+                    "style": {
+                        "color": "#e65100",
+                        "fontWeight": "bold"
+                    },
+                    "newLine": true,
+                    "xs": 12
+                },
+                "certCustomSince": {
+                    "type": "text",
+                    "label": "lblCustomSince",
+                    "readOnly": true,
+                    "hidden": "(data.certFingerprint || '').toUpperCase().replace(/[^0-9A-F]/g, '') === '657BDD8DFC77531AE9A49C7DC5AC601FF20236316485E9833E72461587A6422E'",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3
+                },
+                "_resetCertificate": {
+                    "type": "sendTo",
+                    "command": "resetCertificate",
+                    "label": "btnReset",
+                    "useNative": true,
+                    "variant": "outlined",
+                    "hidden": "(data.certFingerprint || '').toUpperCase().replace(/[^0-9A-F]/g, '') === '657BDD8DFC77531AE9A49C7DC5AC601FF20236316485E9833E72461587A6422E'",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3
+                },
+                "_divider1": {
+                    "type": "divider",
+                    "newLine": true
+                },
+                "_fetchCertificate": {
+                    "type": "sendTo",
+                    "command": "fetchCertificate",
+                    "label": "btnFetch",
+                    "jsonData": "{\"host\": \"${data.host}\", \"port\": \"${data.port}\", \"fingerprint\": \"${data.certFingerprint}\"}",
+                    "useNative": true,
+                    "variant": "outlined",
+                    "showProcess": true,
+                    "disabled": "!data.host",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4
+                },
+                "_hintFetch": {
+                    "type": "staticText",
+                    "text": "txtFetch",
+                    "newLine": true,
+                    "xs": 12
+                },
+                "_certInfo": {
+                    "type": "text",
+                    "label": "lblCertInfo",
+                    "readOnly": true,
+                    "minRows": 7,
+                    "maxRows": 10,
+                    "hidden": "!data._certInfo",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 10
+                },
+                "_certIsStandard": {
+                    "type": "staticText",
+                    "text": "txtCertIsDefault",
+                    "hidden": "!data._certFp || !data._certIsDefault",
+                    "style": {
+                        "color": "#2e7d32",
+                        "fontWeight": "bold"
+                    },
+                    "newLine": true,
+                    "xs": 12
+                },
+                "_certNotStandard": {
+                    "type": "staticText",
+                    "text": "txtCertNotDefault",
+                    "hidden": "!data._certFp || !!data._certIsDefault",
+                    "style": {
+                        "color": "#e65100",
+                        "fontWeight": "bold"
+                    },
+                    "newLine": true,
+                    "xs": 12
+                },
+                "_certConfirm": {
+                    "type": "checkbox",
+                    "label": "lblConfirm",
+                    "hidden": "!data._certFp",
+                    "newLine": true,
+                    "xs": 12,
+                    "disabled": "!!data._certIsDefault"
+                },
+                "_adoptCertificate": {
+                    "type": "sendTo",
+                    "command": "adoptCertificate",
+                    "label": "btnAdopt",
+                    "jsonData": "{\"fingerprint\": \"${data._certFp}\", \"confirmed\": \"${data._certConfirm}\"}",
+                    "useNative": true,
+                    "variant": "contained",
+                    "hidden": "!data._certFp",
+                    "disabled": "!data._certConfirm || !!data._certIsDefault",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4
+                }
+            }
+        },
+        "tabPolling": {
+            "type": "panel",
+            "label": "tabPolling",
+            "items": {
+                "pollBrewSec": {
+                    "type": "number",
+                    "label": "lblPollBrew",
+                    "help": "hlpPollBrew",
+                    "min": 1,
+                    "max": 5,
+                    "step": 1,
+                    "unit": "s",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3
+                },
+                "pollAwakeSec": {
+                    "type": "number",
+                    "label": "lblPollAwake",
+                    "help": "hlpPollAwake",
+                    "min": 2,
+                    "max": 20,
+                    "step": 1,
+                    "unit": "s",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3
+                },
+                "pollSleepSec": {
+                    "type": "number",
+                    "label": "lblPollSleep",
+                    "help": "hlpPollSleep",
+                    "min": 10,
+                    "max": 300,
+                    "step": 1,
+                    "unit": "s",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3
+                },
+                "pollFaultSec": {
+                    "type": "number",
+                    "label": "lblPollFault",
+                    "help": "hlpPollFault",
+                    "min": 10,
+                    "max": 60,
+                    "step": 1,
+                    "unit": "s",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3
+                },
+                "minBrewSec": {
+                    "type": "number",
+                    "label": "lblMinBrew",
+                    "help": "hlpMinBrew",
+                    "min": 3,
+                    "max": 60,
+                    "step": 1,
+                    "unit": "s",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3
+                },
+                "_hintAwake": {
+                    "type": "staticText",
+                    "text": "txtPollHint",
+                    "newLine": true,
+                    "xs": 12
+                }
+            }
+        },
+        "tabSchedule": {
+            "type": "panel",
+            "label": "tabSchedule",
+            "items": {
+                "scheduleEnabled": {
+                    "type": "checkbox",
+                    "label": "lblScheduleEnabled",
+                    "help": "hlpScheduleEnabled",
+                    "xs": 12
+                },
+                "_hintIntended": {
+                    "type": "staticText",
+                    "text": "txtScheduleIntended",
+                    "newLine": true,
+                    "xs": 12
+                },
+                "_hintSchedule": {
+                    "type": "staticText",
+                    "text": "txtScheduleInfo",
+                    "newLine": true,
+                    "xs": 12
+                },
+                "_hintKnownIssue": {
+                    "type": "staticText",
+                    "text": "txtScheduleKnownIssue",
+                    "style": {
+                        "color": "#e65100",
+                        "fontWeight": "bold"
+                    },
+                    "newLine": true,
+                    "xs": 12
+                },
+                "schedule": {
+                    "type": "table",
+                    "newLine": true,
+                    "xs": 12,
+                    "noDelete": false,
+                    "showSecondAddAt": 5,
+                    "items": [
+                        {
+                            "type": "checkbox",
+                            "attr": "enabled",
+                            "title": "colEnabled",
+                            "width": "8%",
+                            "default": true
+                        },
+                        {
+                            "type": "select",
+                            "attr": "days",
+                            "title": "colDays",
+                            "width": "18%",
+                            "default": "mon-fri",
+                            "options": [
+                                {
+                                    "label": "optDaily",
+                                    "value": "daily"
+                                },
+                                {
+                                    "label": "optMonFri",
+                                    "value": "mon-fri"
+                                },
+                                {
+                                    "label": "optSatSun",
+                                    "value": "sat-sun"
+                                },
+                                {
+                                    "label": "optMon",
+                                    "value": "mon"
+                                },
+                                {
+                                    "label": "optTue",
+                                    "value": "tue"
+                                },
+                                {
+                                    "label": "optWed",
+                                    "value": "wed"
+                                },
+                                {
+                                    "label": "optThu",
+                                    "value": "thu"
+                                },
+                                {
+                                    "label": "optFri",
+                                    "value": "fri"
+                                },
+                                {
+                                    "label": "optSat",
+                                    "value": "sat"
+                                },
+                                {
+                                    "label": "optSun",
+                                    "value": "sun"
+                                }
+                            ]
+                        },
+                        {
+                            "type": "timePicker",
+                            "attr": "time",
+                            "title": "colTime",
+                            "width": "16%",
+                            "default": "06:30:00",
+                            "format": "HH:mm",
+                            "views": [
+                                "hours",
+                                "minutes"
+                            ],
+                            "timeSteps": {
+                                "hours": 1,
+                                "minutes": 1
+                            },
+                            "returnFormat": "HH:mm:ss"
+                        },
+                        {
+                            "type": "checkbox",
+                            "attr": "keepAwake",
+                            "title": "colKeepAwake",
+                            "width": "14%",
+                            "default": false
+                        },
+                        {
+                            "type": "select",
+                            "attr": "duration",
+                            "title": "colDuration",
+                            "width": "16%",
+                            "default": 30,
+                            "disabled": "!data.keepAwake",
+                            "options": [
+                                {
+                                    "label": "10 min",
+                                    "value": 10,
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "20 min",
+                                    "value": 20,
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "30 min",
+                                    "value": 30,
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "40 min",
+                                    "value": 40,
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "50 min",
+                                    "value": 50,
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "60 min",
+                                    "value": 60,
+                                    "noTranslation": true
+                                }
+                            ]
+                        },
+                        {
+                            "type": "checkbox",
+                            "attr": "sleepAfter",
+                            "title": "colSleepAfter",
+                            "width": "18%",
+                            "default": false,
+                            "disabled": "!data.keepAwake"
+                        }
+                    ]
+                },
+                "_hintScheduleLock": {
+                    "type": "staticText",
+                    "text": "txtScheduleLock",
+                    "newLine": true,
+                    "xs": 12
+                }
+            }
+        }
+    }
+}

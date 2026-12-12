@@ -1,0 +1,162 @@
+{
+    "common": {
+        "name": "maro-community",
+        "version": "0.2.3",
+        "news": {
+            "0.2.3": {
+                "en": "Initial release",
+                "de": "Erste Veröffentlichung",
+                "ru": "Первый выпуск",
+                "pt": "Primeira versão",
+                "nl": "Eerste uitgave",
+                "fr": "Première version",
+                "it": "Prima versione",
+                "es": "Primera versión",
+                "pl": "Pierwsze wydanie",
+                "uk": "Перший випуск",
+                "zh-cn": "首次发布"
+            }
+        },
+        "titleLang": {
+            "en": "MARO Model 1 (Community)",
+            "de": "MARO Model 1 (Community)",
+            "ru": "MARO Model 1 (Community)",
+            "pt": "MARO Model 1 (Community)",
+            "nl": "MARO Model 1 (Community)",
+            "fr": "MARO Model 1 (Community)",
+            "it": "MARO Model 1 (Community)",
+            "es": "MARO Model 1 (Community)",
+            "pl": "MARO Model 1 (Community)",
+            "uk": "MARO Model 1 (Community)",
+            "zh-cn": "MARO Model 1 (Community)"
+        },
+        "desc": {
+            "en": "Unofficial adapter for MARO Model 1 espresso machines via the local API",
+            "de": "Inoffizieller Adapter für MARO Model 1 Espressomaschinen über die lokale API",
+            "ru": "Неофициальный адаптер для эспрессо-машин MARO Model 1 через локальный API",
+            "pt": "Adaptador não oficial para máquinas de espresso MARO Model 1 através da API local",
+            "nl": "Onofficiële adapter voor MARO Model 1 espressomachines via de lokale API",
+            "fr": "Adaptateur non officiel pour les machines à espresso MARO Model 1 via l'API locale",
+            "it": "Adattatore non ufficiale per macchine espresso MARO Model 1 tramite l'API locale",
+            "es": "Adaptador no oficial para máquinas de espresso MARO Model 1 mediante la API local",
+            "pl": "Nieoficjalny adapter do ekspresów MARO Model 1 przez lokalne API",
+            "uk": "Неофіційний адаптер для еспресо-машин MARO Model 1 через локальний API",
+            "zh-cn": "通过本地 API 连接 MARO Model 1 意式咖啡机的非官方适配器"
+        },
+        "authors": [
+            "th4git <61181368+th4git@users.noreply.github.com>"
+        ],
+        "keywords": [
+            "maro",
+            "espresso",
+            "coffee",
+            "model 1"
+        ],
+        "licenseInformation": {
+            "type": "free",
+            "license": "MIT"
+        },
+        "platform": "Javascript/Node.js",
+        "icon": "maro-community.png",
+        "enabled": true,
+        "extIcon": "https://raw.githubusercontent.com/th4git/ioBroker.maro-community/main/admin/maro-community.png",
+        "readme": "https://github.com/th4git/ioBroker.maro-community/blob/main/README.md",
+        "loglevel": "info",
+        "tier": 3,
+        "mode": "daemon",
+        "type": "household",
+        "compact": true,
+        "connectionType": "local",
+        "dataSource": "poll",
+        "adminUI": {
+            "config": "json"
+        },
+        "dependencies": [
+            {
+                "js-controller": ">=6.0.11"
+            }
+        ],
+        "globalDependencies": [
+            {
+                "admin": ">=7.0.23"
+            }
+        ],
+        "messagebox": true
+    },
+    "native": {
+        "host": "",
+        "token": "",
+        "port": 443,
+        "certFingerprint": "65:7B:DD:8D:FC:77:53:1A:E9:A4:9C:7D:C5:AC:60:1F:F2:02:36:31:64:85:E9:83:3E:72:46:15:87:A6:42:2E",
+        "certCustomSince": "",
+        "pollBrewSec": 1,
+        "pollAwakeSec": 2,
+        "pollSleepSec": 30,
+        "pollFaultSec": 30,
+        "minBrewSec": 5,
+        "scheduleEnabled": false,
+        "schedule": []
+    },
+    "encryptedNative": [
+        "token"
+    ],
+    "protectedNative": [
+        "token"
+    ],
+    "notifications": [
+        {
+            "scope": "maro-community",
+            "name": {
+                "en": "MARO Model 1",
+                "de": "MARO Model 1"
+            },
+            "description": {
+                "en": "Notifications of the MARO Model 1 adapter",
+                "de": "Benachrichtigungen des MARO-Model-1-Adapters"
+            },
+            "categories": [
+                {
+                    "category": "certificateMismatch",
+                    "name": {
+                        "en": "Certificate of the machine differs",
+                        "de": "Zertifikat der Maschine weicht ab"
+                    },
+                    "description": {
+                        "en": "The machine presented a certificate that does not match the configured fingerprint. The API token was not sent. Check the instance settings (tab \"Certificate\").",
+                        "de": "Die Maschine hat ein Zertifikat vorgelegt, das nicht zum eingestellten Fingerprint passt. Der API-Token wurde nicht gesendet. Bitte die Instanz-Einstellungen prüfen (Reiter \"Zertifikat\")."
+                    },
+                    "severity": "alert",
+                    "regex": [],
+                    "limit": 1
+                }
+            ]
+        }
+    ],
+    "objects": [],
+    "instanceObjects": [
+        {
+            "_id": "info",
+            "type": "channel",
+            "common": {
+                "name": "Information"
+            },
+            "native": {}
+        },
+        {
+            "_id": "info.connection",
+            "type": "state",
+            "common": {
+                "role": "indicator.connected",
+                "name": {
+                    "en": "Device or service connected",
+                    "de": "Gerät oder Dienst verbunden"
+                },
+                "type": "boolean",
+                "read": true,
+                "write": false,
+                "def": false
+            },
+            "native": {}
+        }
+    ]
+}
