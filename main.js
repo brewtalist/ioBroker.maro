@@ -105,10 +105,18 @@ class MaroCommunity extends utils.Adapter {
             name: 'maro-community',
         });
 
+        /** Timers of the adapter: js-controller clears them when the adapter stops */
+        this.timerFns = {
+            setTimeout: (/** @type {() => void} */ cb, /** @type {number} */ ms) => this.setTimeout(cb, ms),
+            clearTimeout: (/** @type {unknown} */ handle) =>
+                this.clearTimeout(/** @type {ioBroker.Timeout | undefined} */ (handle)),
+            delay: (/** @type {number} */ ms) => this.delay(ms),
+        };
         this.queue = new RequestQueue({
             minGapMs: C.FIXED.minGapMs,
             coolDownMs: C.FIXED.coolDownMs,
             maxLength: C.FIXED.maxQueueLength,
+            timers: this.timerFns,
         });
         /** a profile request is waiting or running (avoids duplicate requests) */
         this.profilesPending = false;
@@ -413,6 +421,7 @@ class MaroCommunity extends utils.Adapter {
             timeoutMs: C.FIXED.timeoutMs,
             retryDelayMs: C.FIXED.retryDelayMs,
             queue: this.queue,
+            timers: this.timerFns,
             onTiming: (method, path, result, ms) => {
                 if (!this.stopping) {
                     this.log.debug(`${method} ${path}: ${result} in ${ms} ms`);
