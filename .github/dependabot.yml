@@ -4,10 +4,16 @@ updates:
     directory: "/"
     schedule:
       interval: monthly
-      day: 14
       time: "00:05"
       timezone: Europe/Berlin
-    open-pull-requests-limit: 5
+    # Wait 7 days after a release before proposing it (supply chain risk)
+    cooldown:
+      default-days: 7
+    ignore:
+      # @types/node must match the minimum supported Node.js version, not the newest one
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+    open-pull-requests-limit: 15
     assignees:
       - brewtalist
     versioning-strategy: increase
@@ -16,9 +22,10 @@ updates:
     directory: "/"
     schedule:
       interval: monthly
-      day: 14
       time: "00:05"
       timezone: Europe/Berlin
-    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 15
     assignees:
       - brewtalist
