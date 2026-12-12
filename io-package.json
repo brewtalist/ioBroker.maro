@@ -44,7 +44,7 @@
             "zh-cn": "通过本地 API 连接 MARO Model 1 意式咖啡机的非官方适配器"
         },
         "authors": [
-            "th4git <61181368+th4git@users.noreply.github.com>"
+            "brewtalist <61181368+brewtalist@users.noreply.github.com>"
         ],
         "keywords": [
             "maro",
@@ -59,8 +59,8 @@
         "platform": "Javascript/Node.js",
         "icon": "maro-community.png",
         "enabled": true,
-        "extIcon": "https://raw.githubusercontent.com/th4git/ioBroker.maro-community/main/admin/maro-community.png",
-        "readme": "https://github.com/th4git/ioBroker.maro-community/blob/main/README.md",
+        "extIcon": "https://raw.githubusercontent.com/brewtalist/ioBroker.maro-community/main/admin/maro-community.png",
+        "readme": "https://github.com/brewtalist/ioBroker.maro-community/blob/main/README.md",
         "loglevel": "info",
         "tier": 3,
         "mode": "daemon",

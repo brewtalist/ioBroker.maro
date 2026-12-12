@@ -9,7 +9,7 @@ updates:
       timezone: Europe/Berlin
     open-pull-requests-limit: 5
     assignees:
-      - th4git
+      - brewtalist
     versioning-strategy: increase
 
   - package-ecosystem: github-actions
@@ -21,4 +21,4 @@ updates:
       timezone: Europe/Berlin
     open-pull-requests-limit: 5
     assignees:
-      - th4git
+      - brewtalist
