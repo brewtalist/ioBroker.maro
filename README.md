@@ -196,6 +196,12 @@ integrations, whose work helped a lot:
     ### **WORK IN PROGRESS**
 -->
 
+### 0.2.4 (2026-12-13)
+* (brewtalist) admin texts and notification translated into all supported languages
+* (brewtalist) Admin 7.6.17 or newer is required
+* (brewtalist) the timers of the adapter are used for all requests to the machine, so they are cleared reliably when the adapter stops
+* (brewtalist) tests also run on Node.js 26; contact address and link to the manufacturer updated
+
 ### 0.2.3 (2026-12-12)
 * (brewtalist) initial release: status, wake-up/sleep, profile selection, brew detection and counter, wake-up schedule with "keep warm", certificate pinning, careful handling of requests to the machine
 

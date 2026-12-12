@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "maro-community",
-        "version": "0.2.3",
+        "version": "0.2.4",
         "news": {
+            "0.2.4": {
+                "en": "Admin texts translated into all languages; requires Admin 7.6.17 or newer; timers are cleared reliably when the adapter stops",
+                "de": "Admin-Texte in alle Sprachen übersetzt; erfordert Admin 7.6.17 oder neuer; Timer werden beim Stoppen des Adapters zuverlässig beendet",
+                "ru": "Тексты админки переведены на все языки; требуется Admin 7.6.17 или новее; таймеры надёжно останавливаются при остановке адаптера",
+                "pt": "Textos do Admin traduzidos para todos os idiomas; requer Admin 7.6.17 ou mais recente; os temporizadores são encerrados de forma confiável quando o adaptador para",
+                "nl": "Admin-teksten vertaald in alle talen; vereist Admin 7.6.17 of nieuwer; timers worden betrouwbaar beëindigd wanneer de adapter stopt",
+                "fr": "Textes de l'Admin traduits dans toutes les langues ; nécessite Admin 7.6.17 ou plus récent ; les minuteries sont arrêtées de manière fiable à l'arrêt de l'adaptateur",
+                "it": "Testi dell'Admin tradotti in tutte le lingue; richiede Admin 7.6.17 o successivo; i timer vengono terminati in modo affidabile all'arresto dell'adattatore",
+                "es": "Textos del Admin traducidos a todos los idiomas; requiere Admin 7.6.17 o posterior; los temporizadores se detienen de forma fiable al parar el adaptador",
+                "pl": "Teksty panelu Admin przetłumaczone na wszystkie języki; wymaga Admin 7.6.17 lub nowszego; timery są niezawodnie zatrzymywane przy zatrzymaniu adaptera",
+                "uk": "Тексти адмінки перекладено всіма мовами; потрібен Admin 7.6.17 або новіший; таймери надійно зупиняються під час зупинки адаптера",
+                "zh-cn": "Admin 文本已翻译为所有语言；需要 Admin 7.6.17 或更高版本；适配器停止时可靠地清除计时器"
+            },
             "0.2.3": {
                 "en": "Initial release",
                 "de": "Erste Veröffentlichung",
