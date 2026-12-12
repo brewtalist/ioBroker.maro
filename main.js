@@ -10,6 +10,18 @@ const { MaroClient, RequestQueue, normalizeFingerprint, formatFingerprint } = re
 const C = require('./lib/constants');
 const { ScheduleRunner, normalizeEntries } = require('./lib/schedule');
 
+/**
+ * Profile as delivered by /api/profiles (fields are not validated).
+ *
+ * @typedef {{id: unknown, name?: unknown, roaster?: unknown, coffee?: unknown, mode?: unknown}} Profile
+ */
+
+/**
+ * Answer to a message of the configuration dialog.
+ *
+ * @typedef {{result?: string, error?: string, native?: Record<string, unknown>}} DialogAnswer
+ */
+
 const SCHEDULE_TICK_MS = 10000;
 
 /** Texts for answers to the configuration dialog (admin shows them as they are). */
@@ -61,7 +73,7 @@ const TEXTS = {
  * Replaces {name} placeholders
  *
  * @param {string} txt - Text with placeholders
- * @param {Record<string, any>} [vars] - Values
+ * @param {Record<string, unknown>} [vars] - Values
  * @returns {string} Text
  */
 function fill(txt, vars) {
@@ -71,7 +83,7 @@ function fill(txt, vars) {
 /**
  * Clamps a configuration value into its allowed range.
  *
- * @param {any} val - Configured value
+ * @param {unknown} val - Configured value
  * @param {{min: number, max: number, def: number}} lim - Limits
  * @returns {number} Valid value
  */
@@ -138,7 +150,7 @@ class MaroCommunity extends utils.Adapter {
         this.lastWarn = {};
         this.certNotified = false;
 
-        /** @type {{active: string | null, profiles: any[]}} */
+        /** @type {{active: string | null, profiles: Profile[]}} */
         this.profileCache = { active: null, profiles: [] };
         this.profileStatesJson = '';
 
@@ -172,7 +184,7 @@ class MaroCommunity extends utils.Adapter {
             this.uiLang = 'en';
         }
 
-        const cfg = /** @type {Record<string, any>} */ (this.config);
+        const cfg = /** @type {Record<string, unknown>} */ (this.config);
         this.settings = {
             host: String(cfg.host || '').trim(),
             port: Number(cfg.port) > 0 && Number(cfg.port) < 65536 ? Number(cfg.port) : 443,
@@ -266,7 +278,7 @@ class MaroCommunity extends utils.Adapter {
 
     /** Creates the schedule runner from the configuration and starts its timer. */
     async setupSchedule() {
-        const cfg = /** @type {Record<string, any>} */ (this.config);
+        const cfg = /** @type {Record<string, unknown>} */ (this.config);
         const { entries, problems } = normalizeEntries(cfg.schedule);
         for (const p of problems) {
             this.log.warn(`Wake-up schedule: ${p}, entry ignored.`);
@@ -808,7 +820,7 @@ class MaroCommunity extends utils.Adapter {
     /**
      * Machine regarded as switched off: report once, then check every pollFault seconds.
      *
-     * @param {any} err - Last error
+     * @param {Error} err - Last error
      */
     async goOffline(err) {
         if (this.mode === 'offline') {
@@ -838,7 +850,7 @@ class MaroCommunity extends utils.Adapter {
      * Warn once per kind of error; status.awake and status.screenLocked stay unchanged.
      *
      * @param {string} area - Area for throttled logging
-     * @param {any} err - Error
+     * @param {Error & {kind?: string}} err - Error
      */
     async goError(area, err) {
         this.failCount = 0; // an answer came, so the machine is switched on
@@ -881,7 +893,11 @@ class MaroCommunity extends utils.Adapter {
         }
         this.certNotified = true;
         try {
-            const register = /** @type {any} */ (this).registerNotification;
+            // registerNotification may be missing in older js-controller versions, so it is checked at runtime
+            const register =
+                /** @type {{registerNotification?: (scope: string, category: string, message: string) => Promise<void>}} */ (
+                    /** @type {unknown} */ (this)
+                ).registerNotification;
             if (typeof register === 'function') {
                 await register.call(this, 'maro-community', 'certificateMismatch', message);
             }
@@ -893,7 +909,7 @@ class MaroCommunity extends utils.Adapter {
     /**
      * Writes the status and derived values. Detects brews.
      *
-     * @param {any} raw - Status value of the API
+     * @param {unknown} raw - Status value of the API
      * @returns {Promise<boolean>} false if the value is empty
      */
     async applyStatus(raw) {
@@ -1020,15 +1036,19 @@ class MaroCommunity extends utils.Adapter {
     }
 
     /**
-     * @param {any} data - Answer of /api/profiles
+     * @param {unknown} data - Answer of /api/profiles
      * @param {boolean} [forceActive] - Acknowledge profile.active even if unchanged
      * @returns {Promise<string[]>} Lines for the log
      */
     async applyProfiles(data, forceActive) {
-        const profiles = Array.isArray(data && data.profiles)
-            ? data.profiles.filter(p => p && p.id !== undefined && p.id !== null)
+        const answer = /** @type {{active?: unknown, profiles?: unknown}} */ (
+            data && typeof data === 'object' ? data : {}
+        );
+        /** @type {Profile[]} */
+        const profiles = Array.isArray(answer.profiles)
+            ? answer.profiles.filter(p => p && p.id !== undefined && p.id !== null)
             : [];
-        const active = data && typeof data.active === 'string' && data.active.trim() ? data.active.trim() : null;
+        const active = typeof answer.active === 'string' && answer.active.trim() ? answer.active.trim() : null;
         this.profileCache = { active, profiles };
 
         const txt = v => (v === undefined || v === null ? '' : String(v));
@@ -1140,7 +1160,7 @@ class MaroCommunity extends utils.Adapter {
     }
 
     /**
-     * @param {any} val - Wanted profile id
+     * @param {ioBroker.StateValue} val - Wanted profile id
      */
     async commandProfile(val) {
         const id = String(val === null || val === undefined ? '' : val).trim();
@@ -1214,7 +1234,7 @@ class MaroCommunity extends utils.Adapter {
 
     /**
      * @param {string} key - Text key
-     * @param {Record<string, any>} [vars] - Values
+     * @param {Record<string, unknown>} [vars] - Values
      * @returns {string} Text in the system language
      */
     t(key, vars) {
@@ -1260,7 +1280,7 @@ class MaroCommunity extends utils.Adapter {
     }
 
     /**
-     * @param {Record<string, any>} msg - Values from the dialog
+     * @param {Record<string, unknown>} msg - Values from the dialog
      * @returns {{host: string, port: number}} Host and port
      */
     dialogTarget(msg) {
@@ -1270,8 +1290,8 @@ class MaroCommunity extends utils.Adapter {
     }
 
     /**
-     * @param {Record<string, any>} msg - Values from the dialog
-     * @returns {Promise<Record<string, any>>} Answer
+     * @param {Record<string, unknown>} msg - Values from the dialog
+     * @returns {Promise<DialogAnswer>} Answer
      */
     async msgTestConnection(msg) {
         const { host, port } = this.dialogTarget(msg);
@@ -1305,8 +1325,8 @@ class MaroCommunity extends utils.Adapter {
     }
 
     /**
-     * @param {Record<string, any>} msg - Values from the dialog
-     * @returns {Promise<Record<string, any>>} Answer
+     * @param {Record<string, unknown>} msg - Values from the dialog
+     * @returns {Promise<DialogAnswer>} Answer
      */
     async msgFetchCertificate(msg) {
         const { host, port } = this.dialogTarget(msg);
@@ -1334,8 +1354,8 @@ class MaroCommunity extends utils.Adapter {
     }
 
     /**
-     * @param {Record<string, any>} msg - Values from the dialog
-     * @returns {Record<string, any>} Answer
+     * @param {Record<string, unknown>} msg - Values from the dialog
+     * @returns {DialogAnswer} Answer
      */
     msgAdoptCertificate(msg) {
         if (msg.confirmed !== true && msg.confirmed !== 'true') {
