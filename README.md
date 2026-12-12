@@ -12,7 +12,7 @@
 
 > This is my very first ioBroker adapter. Feedback and bug reports are very welcome.
 
-Connects a **MARO Model 1** espresso machine via its **local REST API** (firmware 2.2 or newer) to ioBroker.
+Connects a [**MARO Model 1**](https://maro.coffee/en/products/maro-model-1) espresso machine via its **local REST API** (firmware 2.2 or newer) to ioBroker.
 
 **Communication is local only.** The adapter talks to the machine directly in your network; no MARO cloud
 account and no internet connection are used (for now).
