@@ -10,6 +10,7 @@
   "homepage": "https://github.com/brewtalist/ioBroker.maro-community",
   "license": "MIT",
   "keywords": [
+    "ioBroker",
     "maro",
     "espresso",
     "coffee",
@@ -33,8 +34,8 @@
     "@iobroker/adapter-dev": "^1.5.0",
     "@iobroker/eslint-config": "^2.3.4",
     "@iobroker/testing": "^6.3.4",
+    "@iobroker/types": "^8.0.0",
     "@tsconfig/node22": "^22.0.8",
-    "@types/iobroker": "npm:@iobroker/types@^8.0.0",
     "@types/node": "^22.20.8",
     "selfsigned": "^5.5.0",
     "typescript": "~5.9.3"
