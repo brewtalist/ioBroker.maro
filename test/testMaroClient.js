@@ -221,6 +221,79 @@ describe('lib/maroClient', function () {
         });
     });
 
+    describe('adapter timers', () => {
+        /**
+         * Timers like the ones of the adapter, counting the calls.
+         *
+         * @param {{noTimer?: boolean, delayNeverEnds?: boolean}} [opts] - noTimer: setTimeout returns undefined (adapter stopping)
+         */
+        const adapterTimers = (opts = {}) => {
+            const t = {
+                started: 0,
+                cleared: 0,
+                delays: 0,
+                setTimeout: (/** @type {() => void} */ cb, /** @type {number} */ ms) => {
+                    if (opts.noTimer) {
+                        return undefined;
+                    }
+                    t.started++;
+                    return setTimeout(cb, ms);
+                },
+                clearTimeout: (/** @type {any} */ h) => {
+                    t.cleared++;
+                    clearTimeout(h);
+                },
+                delay: (/** @type {number} */ ms) => {
+                    t.delays++;
+                    return opts.delayNeverEnds ? new Promise(() => undefined) : new Promise(r => setTimeout(r, ms));
+                },
+            };
+            return t;
+        };
+
+        it('uses the timers passed by the adapter', async () => {
+            const timers = adapterTimers();
+            const queue = new RequestQueue({ minGapMs: 50, coolDownMs: 0, timers });
+            const c = client({ queue, timers });
+            await Promise.all([c.getStatus(), c.getStatus()]);
+            expect(timers.started).to.be.at.least(3); // 2 request timeouts + 1 gap
+            await new Promise(r => setTimeout(r, 200));
+            expect(c.timers.size).to.equal(0);
+            c.destroy();
+        });
+
+        it('rejects waiting jobs if no timer can be started (adapter stopping)', async () => {
+            const queue = new RequestQueue({ minGapMs: 1000, coolDownMs: 0, timers: adapterTimers({ noTimer: true }) });
+            const first = await queue.run(() => Promise.resolve(1));
+            const err = await queue.run(() => Promise.resolve(2)).catch(e => e);
+            expect(first).to.equal(1);
+            expect(err.kind).to.equal('stopped');
+            expect(queue.destroyed).to.equal(true);
+        });
+
+        it('does not keep a connection without timeout if no timer can be started', async () => {
+            const c = client({ timers: adapterTimers({ noTimer: true }) });
+            const err = await c.getStatus().catch(e => e);
+            expect(err.kind).to.equal('stopped');
+            expect(c.sockets.size).to.equal(0);
+            await new Promise(r => setTimeout(r, 100));
+            expect(sim.requests).to.equal(0);
+            c.destroy();
+        });
+
+        it('ends a wait early when the client is destroyed', async () => {
+            const timers = adapterTimers({ delayNeverEnds: true });
+            const c = client({ timers });
+            const t0 = Date.now();
+            const p = c._delay(10000).catch(e => e);
+            setTimeout(() => c.destroy(), 50);
+            const err = await p;
+            expect(timers.delays).to.equal(1);
+            expect(err.kind).to.equal('stopped');
+            expect(Date.now() - t0).to.be.below(1000);
+        });
+    });
+
     describe('error kinds', () => {
         it('401 -> auth', async () => {
             const c = client({ token: 'WRONG' });
