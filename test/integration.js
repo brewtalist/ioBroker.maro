@@ -264,7 +264,8 @@ tests.integration(path.join(__dirname, '..'), {
                 await sim.start();
                 await waitFor(async () => (await st('status.state')).val === 'idle', 30000, 'back');
                 expect((await st('info.connection')).val).to.equal(true);
-                expect(harness.hasLog(/reachable again/, 'info')).to.equal(true);
+                // the log line is written a few ms after the state change
+                await waitFor(async () => harness.hasLog(/reachable again/, 'info'), 5000, 'log line');
             });
 
             it('answers the dialog: test connection', async function () {
@@ -424,14 +425,14 @@ tests.integration(path.join(__dirname, '..'), {
                 expect(Date.now()).to.be.at.least(start.at);
                 await waitFor(async () => (await st('schedule.active')).val === true, 15000, 'schedule.active');
                 expect((await st('schedule.current')).val).to.match(/10 min/);
-                expect(harness.hasLog(/machine woken up/, 'info')).to.equal(true);
+                await waitFor(async () => harness.hasLog(/machine woken up/, 'info'), 5000, 'log line');
             });
 
             it('wakes it again when it falls asleep during the window', async function () {
                 this.timeout(90000);
                 sim.status = 'sleeping';
                 await waitFor(async () => sim.status === 'preheated', 80000, 'second wake-up');
-                expect(harness.hasLog(/woken up again \(keep warm\)/, 'info')).to.equal(true);
+                await waitFor(async () => harness.hasLog(/woken up again \(keep warm\)/, 'info'), 5000, 'log line');
             });
 
             it('respects a sleep command during the window', async function () {
