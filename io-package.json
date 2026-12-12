@@ -78,7 +78,7 @@
         ],
         "globalDependencies": [
             {
-                "admin": ">=7.0.23"
+                "admin": ">=7.6.17"
             }
         ],
         "messagebox": true
@@ -108,22 +108,58 @@
             "scope": "maro-community",
             "name": {
                 "en": "MARO Model 1",
-                "de": "MARO Model 1"
+                "de": "MARO Model 1",
+                "ru": "MARO Model 1",
+                "pt": "MARO Model 1",
+                "nl": "MARO Model 1",
+                "fr": "MARO Model 1",
+                "it": "MARO Model 1",
+                "es": "MARO Model 1",
+                "pl": "MARO Model 1",
+                "uk": "MARO Model 1",
+                "zh-cn": "MARO Model 1"
             },
             "description": {
                 "en": "Notifications of the MARO Model 1 adapter",
-                "de": "Benachrichtigungen des MARO-Model-1-Adapters"
+                "de": "Benachrichtigungen des MARO-Model-1-Adapters",
+                "ru": "Уведомления адаптера MARO Model 1",
+                "pt": "Notificações do adaptador MARO Model 1",
+                "nl": "Meldingen van de MARO Model 1-adapter",
+                "fr": "Notifications de l'adaptateur MARO Model 1",
+                "it": "Notifiche dell'adattatore MARO Model 1",
+                "es": "Notificaciones del adaptador MARO Model 1",
+                "pl": "Powiadomienia adaptera MARO Model 1",
+                "uk": "Сповіщення адаптера MARO Model 1",
+                "zh-cn": "MARO Model 1 适配器的通知"
             },
             "categories": [
                 {
                     "category": "certificateMismatch",
                     "name": {
                         "en": "Certificate of the machine differs",
-                        "de": "Zertifikat der Maschine weicht ab"
+                        "de": "Zertifikat der Maschine weicht ab",
+                        "ru": "Сертификат кофемашины отличается",
+                        "pt": "O certificado da máquina é diferente",
+                        "nl": "Certificaat van de machine wijkt af",
+                        "fr": "Le certificat de la machine diffère",
+                        "it": "Il certificato della macchina è diverso",
+                        "es": "El certificado de la máquina es diferente",
+                        "pl": "Certyfikat ekspresu jest inny",
+                        "uk": "Сертифікат кавомашини відрізняється",
+                        "zh-cn": "咖啡机的证书不一致"
                     },
                     "description": {
                         "en": "The machine presented a certificate that does not match the configured fingerprint. The API token was not sent. Check the instance settings (tab \"Certificate\").",
-                        "de": "Die Maschine hat ein Zertifikat vorgelegt, das nicht zum eingestellten Fingerprint passt. Der API-Token wurde nicht gesendet. Bitte die Instanz-Einstellungen prüfen (Reiter \"Zertifikat\")."
+                        "de": "Die Maschine hat ein Zertifikat vorgelegt, das nicht zum eingestellten Fingerprint passt. Der API-Token wurde nicht gesendet. Bitte die Instanz-Einstellungen prüfen (Reiter \"Zertifikat\").",
+                        "ru": "Кофемашина предъявила сертификат, который не совпадает с настроенным отпечатком. API-токен не был отправлен. Проверьте настройки экземпляра (вкладка \"Сертификат\").",
+                        "pt": "A máquina apresentou um certificado que não corresponde à impressão digital configurada. O token da API não foi enviado. Verifique as configurações da instância (aba \"Certificado\").",
+                        "nl": "De machine presenteerde een certificaat dat niet overeenkomt met de ingestelde vingerafdruk. De API-token is niet verzonden. Controleer de instantie-instellingen (tabblad \"Certificaat\").",
+                        "fr": "La machine a présenté un certificat qui ne correspond pas à l'empreinte configurée. Le jeton API n'a pas été envoyé. Vérifiez les paramètres de l'instance (onglet \"Certificat\").",
+                        "it": "La macchina ha presentato un certificato che non corrisponde all'impronta configurata. Il token API non è stato inviato. Controllare le impostazioni dell'istanza (scheda \"Certificato\").",
+                        "es": "La máquina presentó un certificado que no coincide con la huella digital configurada. El token de API no se envió. Compruebe la configuración de la instancia (pestaña \"Certificado\").",
+                        "pl": "Ekspres przedstawił certyfikat, który nie pasuje do skonfigurowanego odcisku. Token API nie został wysłany. Sprawdź ustawienia instancji (karta \"Certyfikat\").",
+                        "uk": "Кавомашина надала сертифікат, який не збігається з налаштованим відбитком. API-токен не було надіслано. Перевірте налаштування екземпляра (вкладка \"Сертифікат\").",
+                        "zh-cn": "咖啡机提供的证书与配置的指纹不一致。API 令牌未发送。请检查实例设置（“证书”选项卡）。"
                     },
                     "severity": "alert",
                     "regex": [],
