@@ -1,0 +1,47 @@
+{
+    "cli": true,
+    "target": "directory",
+    "adapterName": "maro-community",
+    "title": "MARO Model 1 (Community)",
+    "description": "Unofficial adapter for MARO Model 1 espresso machines via the local API",
+    "keywords": [
+        "maro",
+        "espresso",
+        "coffee",
+        "model 1"
+    ],
+    "expert": "yes",
+    "features": [
+        "adapter"
+    ],
+    "adminFeatures": [],
+    "type": "household",
+    "startMode": "daemon",
+    "connectionType": "local",
+    "dataSource": "poll",
+    "connectionIndicator": "yes",
+    "language": "JavaScript",
+    "nodeVersion": "22",
+    "adminUi": "json",
+    "i18n": "JSON",
+    "tools": [
+        "ESLint",
+        "type checking"
+    ],
+    "eslintConfig": "official",
+    "releaseScript": "yes",
+    "devServer": "no",
+    "indentation": "Space (4)",
+    "quotes": "single",
+    "authorName": "th4git",
+    "authorEmail": "61181368+th4git@users.noreply.github.com",
+    "authorGithub": "th4git",
+    "gitRemoteProtocol": "HTTPS",
+    "gitCommit": "no",
+    "defaultBranch": "main",
+    "dependabot": "yes",
+    "license": "MIT License",
+    "adapterSettings": [],
+    "replay": "/home/claude/gen/answers.json",
+    "creatorVersion": "3.1.5"
+}

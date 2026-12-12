@@ -1,0 +1,265 @@
+'use strict';
+
+const { expect } = require('chai');
+const S = require('../lib/schedule');
+
+/** Local time helper: 2026-12-14 is a Monday */
+const at = (y, mo, d, h, mi, s = 0) => new Date(y, mo - 1, d, h, mi, s, 0).getTime();
+const MON = (h, mi, s) => at(2026, 12, 14, h, mi, s);
+
+/** Fake machine + clock around a ScheduleRunner */
+function setup(rows, { status = 'sleeping', reachable = true, start = MON(6, 0) } = {}) {
+    const env = {
+        t: start,
+        machine: { reachable, status },
+        wakes: 0,
+        sleeps: 0,
+        failWake: 0,
+        failSleep: false,
+        skipConsumed: 0,
+        logs: [],
+    };
+    const runner = new S.ScheduleRunner({
+        now: () => env.t,
+        lang: 'de',
+        log: {
+            info: m => env.logs.push(['info', m]),
+            warn: m => env.logs.push(['warn', m]),
+            debug: () => undefined,
+        },
+        getMachine: () => ({ ...env.machine }),
+        refresh: async () => undefined,
+        wake: async () => {
+            if (env.failWake > 0) {
+                env.failWake--;
+                throw new Error('busy (409)');
+            }
+            env.wakes++;
+            env.machine.status = 'preheated';
+        },
+        sleep: async () => {
+            if (env.failSleep) {
+                throw new Error('busy (409)');
+            }
+            env.sleeps++;
+            env.machine.status = 'sleeping';
+        },
+        onSkipConsumed: () => env.skipConsumed++,
+    });
+    const { entries, problems } = S.normalizeEntries(rows);
+    runner.setEntries(entries);
+    runner.setEnabled(true);
+    env.runner = runner;
+    env.problems = problems;
+    /** advance the clock in 10-s ticks */
+    env.run = async ms => {
+        const end = env.t + ms;
+        while (env.t < end) {
+            env.t = Math.min(end, env.t + 10000);
+            await runner.tick();
+        }
+    };
+    return env;
+}
+
+describe('lib/schedule', () => {
+    describe('parsing and validation', () => {
+        it('parses times', () => {
+            expect(S.parseTime('06:30')).to.deep.equal({ h: 6, m: 30 });
+            expect(S.parseTime('6:05:00')).to.deep.equal({ h: 6, m: 5 });
+            expect(S.parseTime('24:00')).to.equal(null);
+            expect(S.parseTime('')).to.equal(null);
+            expect(S.parseTime('abc')).to.equal(null);
+        });
+
+        it('validates rows, skips disabled ones and ignores duration without keep warm', () => {
+            const { entries, problems } = S.normalizeEntries([
+                { enabled: true, days: 'mon-fri', time: '06:30', keepAwake: true, duration: 20, sleepAfter: true },
+                { enabled: false, days: 'daily', time: '07:00' },
+                { enabled: true, days: 'nonsense', time: '07:00' },
+                { enabled: true, days: 'sat', time: '' },
+                { enabled: true, days: 'sun', time: '09:15', keepAwake: false, duration: 60, sleepAfter: true },
+            ]);
+            expect(entries).to.have.length(2);
+            expect(entries[0]).to.include({ index: 1, keepAwake: true, durationMin: 20, sleepAfter: true });
+            expect(entries[1]).to.include({ index: 5, keepAwake: false, durationMin: 0, sleepAfter: false });
+            expect(problems).to.have.length(2);
+        });
+
+        it('accepts a table stored as object with numeric keys', () => {
+            const { entries } = S.normalizeEntries({
+                1: { days: 'sun', time: '08:00' },
+                0: { days: 'daily', time: '07:00' },
+            });
+            expect(entries.map(e => e.days)).to.deep.equal(['daily', 'sun']);
+        });
+
+        it('describes entries in German and English', () => {
+            const { entries } = S.normalizeEntries([
+                { days: 'mon-fri', time: '06:30', keepAwake: true, duration: 30 },
+                { days: 'sat-sun', time: '9:05' },
+            ]);
+            expect(S.describe(entries[0], 'de')).to.equal('Mo–Fr 06:30, warm halten 30 min');
+            expect(S.describe(entries[1], 'en')).to.equal('Sat+Sun 09:05');
+        });
+
+        it('finds starts by weekday, including the day before for windows past midnight', () => {
+            const { entries } = S.normalizeEntries([{ days: 'mon-fri', time: '06:30' }]);
+            // Saturday morning: no start
+            expect(S.startsBetween(entries, at(2026, 12, 19, 6, 0), at(2026, 12, 19, 7, 0))).to.have.length(0);
+            // Monday morning
+            expect(S.startsBetween(entries, MON(6, 0), MON(7, 0))).to.have.length(1);
+            // next start from Friday evening is Monday 06:30
+            expect(S.nextStart(entries, at(2026, 12, 18, 20, 0)).start).to.equal(MON(6, 30) + 7 * 86400000);
+        });
+    });
+
+    describe('runner', () => {
+        it('wakes a sleeping machine at the start time', async () => {
+            const env = setup([{ days: 'mon-fri', time: '06:30' }]);
+            await env.run(29 * 60000);
+            expect(env.wakes).to.equal(0);
+            await env.run(2 * 60000);
+            expect(env.wakes).to.equal(1);
+            expect(env.runner.view().active).to.equal(false); // wake-only entries have no window
+        });
+
+        it('does nothing on other days', async () => {
+            const env = setup([{ days: 'sat-sun', time: '06:30' }]);
+            await env.run(60 * 60000);
+            expect(env.wakes).to.equal(0);
+        });
+
+        it('misses the entry if the machine is not reachable at the start', async () => {
+            const env = setup([{ days: 'daily', time: '06:30', keepAwake: true, duration: 30 }], { reachable: false });
+            await env.run(31 * 60000);
+            env.machine.reachable = true; // switched on later
+            await env.run(10 * 60000);
+            expect(env.wakes).to.equal(0);
+            expect(env.runner.view().active).to.equal(false);
+            expect(env.logs.some(l => /missed/.test(l[1]))).to.equal(true);
+        });
+
+        it('does not wake a machine that is already awake', async () => {
+            const env = setup([{ days: 'daily', time: '06:30' }], { status: 'idle' });
+            await env.run(31 * 60000);
+            expect(env.wakes).to.equal(0);
+        });
+
+        it('repeats a failed wake-up after 1 min, at most 3 times', async () => {
+            const env = setup([{ days: 'daily', time: '06:30' }]);
+            env.failWake = 2;
+            await env.run(30 * 60000 + 10000); // start
+            expect(env.wakes).to.equal(0);
+            await env.run(65000);
+            expect(env.wakes).to.equal(0); // 2nd attempt failed
+            await env.run(65000);
+            expect(env.wakes).to.equal(1); // 3rd attempt
+            const env2 = setup([{ days: 'daily', time: '06:30' }]);
+            env2.failWake = 5;
+            await env2.run(40 * 60000);
+            expect(env2.wakes).to.equal(0);
+            expect(env2.logs.filter(l => l[0] === 'warn')).to.have.length(1);
+        });
+
+        it('keeps the machine awake during the window and puts it to sleep afterwards', async () => {
+            const env = setup([{ days: 'mon-fri', time: '06:30', keepAwake: true, duration: 20, sleepAfter: true }]);
+            await env.run(30 * 60000 + 10000);
+            expect(env.wakes).to.equal(1);
+            const v = env.runner.view();
+            expect(v.active).to.equal(true);
+            expect(v.current).to.equal('Mo–Fr 06:30, warm halten 20 min');
+            env.machine.status = 'sleeping'; // power management
+            await env.run(40000);
+            expect(env.wakes).to.equal(2);
+            await env.run(20 * 60000);
+            expect(env.sleeps).to.equal(1);
+            expect(env.runner.view().active).to.equal(false);
+            expect(env.runner.view().current).to.equal('keiner');
+        });
+
+        it('does not wake again faster than every 30 s', async () => {
+            const env = setup([{ days: 'daily', time: '06:30', keepAwake: true, duration: 10 }]);
+            await env.run(30 * 60000 + 10000);
+            env.machine.status = 'sleeping';
+            await env.run(10000);
+            env.machine.status = 'sleeping';
+            await env.run(10000);
+            env.machine.status = 'sleeping';
+            await env.run(10000);
+            expect(env.wakes).to.be.at.most(3);
+        });
+
+        it('respects a sleep command during the window', async () => {
+            const env = setup([{ days: 'daily', time: '06:30', keepAwake: true, duration: 30, sleepAfter: true }]);
+            await env.run(30 * 60000 + 10000);
+            expect(env.wakes).to.equal(1);
+            env.machine.status = 'sleeping';
+            env.runner.userSlept();
+            await env.run(35 * 60000);
+            expect(env.wakes).to.equal(1);
+            expect(env.sleeps).to.equal(0);
+        });
+
+        it('waits for an activity to finish before putting the machine to sleep', async () => {
+            const env = setup([{ days: 'daily', time: '06:30', keepAwake: true, duration: 10, sleepAfter: true }]);
+            await env.run(30 * 60000 + 10000);
+            env.machine.status = 'brewing';
+            await env.run(10 * 60000);
+            expect(env.sleeps).to.equal(0);
+            env.machine.status = 'idle';
+            await env.run(20000);
+            expect(env.sleeps).to.equal(1);
+        });
+
+        it('gives up putting to sleep after 15 min of activity', async () => {
+            const env = setup([{ days: 'daily', time: '06:30', keepAwake: true, duration: 10, sleepAfter: true }]);
+            await env.run(30 * 60000 + 10000);
+            env.machine.status = 'steaming';
+            await env.run(27 * 60000);
+            env.machine.status = 'idle';
+            await env.run(60000);
+            expect(env.sleeps).to.equal(0);
+        });
+
+        it('runs past midnight on the day of the start', async () => {
+            // Sunday 23:50 + 20 min, Sunday entry
+            const env = setup([{ days: 'sun', time: '23:50', keepAwake: true, duration: 20, sleepAfter: true }], {
+                start: at(2026, 12, 13, 23, 40),
+            });
+            await env.run(11 * 60000);
+            expect(env.wakes).to.equal(1);
+            env.machine.status = 'sleeping';
+            await env.run(60000);
+            expect(env.wakes).to.equal(2); // still kept awake after midnight (Monday 00:01)
+            await env.run(20 * 60000);
+            expect(env.sleeps).to.equal(1);
+        });
+
+        it('skips the next start once', async () => {
+            const env = setup([{ days: 'daily', time: '06:30' }]);
+            env.runner.setSkipNext(true);
+            await env.run(31 * 60000);
+            expect(env.wakes).to.equal(0);
+            expect(env.skipConsumed).to.equal(1);
+            await env.run(24 * 3600000);
+            expect(env.wakes).to.equal(1);
+        });
+
+        it('does nothing while disabled and reports no next start', async () => {
+            const env = setup([{ days: 'daily', time: '06:30' }]);
+            env.runner.setEnabled(false);
+            await env.run(31 * 60000);
+            expect(env.wakes).to.equal(0);
+            expect(env.runner.view().next).to.equal(0);
+        });
+
+        it('reports the next start', () => {
+            const env = setup([
+                { days: 'daily', time: '07:00' },
+                { days: 'mon', time: '06:45' },
+            ]);
+            expect(env.runner.view().next).to.equal(MON(6, 45));
+        });
+    });
+});

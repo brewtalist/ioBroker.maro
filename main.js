@@ -1,0 +1,1371 @@
+'use strict';
+
+/*
+ * ioBroker adapter for MARO Model 1 espresso machines (local REST API, firmware 2.2+).
+ * Unofficial, not affiliated with MARO Coffee Engineering GmbH.
+ */
+
+const utils = require('@iobroker/adapter-core');
+const { MaroClient, RequestQueue, normalizeFingerprint, formatFingerprint } = require('./lib/maroClient');
+const C = require('./lib/constants');
+const { ScheduleRunner, normalizeEntries } = require('./lib/schedule');
+
+const SCHEDULE_TICK_MS = 10000;
+
+/** Texts for answers to the configuration dialog (admin shows them as they are). */
+const TEXTS = {
+    missingHost: { en: 'Please enter the address of the machine.', de: 'Bitte die Adresse der Maschine eintragen.' },
+    missingToken: { en: 'Please enter the API token.', de: 'Bitte den API-Token eintragen.' },
+    invalidFingerprint: {
+        en: 'The fingerprint is invalid (64 hex characters expected).',
+        de: 'Der Fingerprint ist ungültig (64 Hex-Zeichen erwartet).',
+    },
+    testOk: {
+        en: 'Connected. Status: {status}, {count} profiles, certificate matches.',
+        de: 'Verbunden. Status: {status}, {count} Profile, Zertifikat stimmt.',
+    },
+    testFailed: { en: 'Connection test failed: {error}', de: 'Verbindungstest fehlgeschlagen: {error}' },
+    unreachable: {
+        en: 'Machine not reachable (switched off or wrong address?): {error}',
+        de: 'Maschine nicht erreichbar (ausgeschaltet oder falsche Adresse?): {error}',
+    },
+    certInfo: {
+        en: 'Fingerprint: {fingerprint}\nSubject: {subject}\nIssuer: {issuer}\nValid from: {validFrom}\nValid to: {validTo}\nNames: {altNames}\nCompared with the entered fingerprint: {compare}',
+        de: 'Fingerprint: {fingerprint}\nInhaber: {subject}\nAussteller: {issuer}\nGültig ab: {validFrom}\nGültig bis: {validTo}\nNamen: {altNames}\nVergleich mit dem eingetragenen Fingerprint: {compare}',
+    },
+    certMatches: { en: 'matches', de: 'stimmt überein' },
+    certDiffers: { en: 'DIFFERS', de: 'WEICHT AB' },
+    certReadFailed: {
+        en: 'Could not read the certificate: {error}',
+        de: 'Zertifikat konnte nicht gelesen werden: {error}',
+    },
+    certNothingToAdopt: {
+        en: 'Please read the certificate of the machine first.',
+        de: 'Bitte zuerst das Zertifikat der Maschine anzeigen lassen.',
+    },
+    certIsStandard: {
+        en: 'This certificate matches the MARO standard. Use "Reset to MARO standard" instead.',
+        de: 'Dieses Zertifikat entspricht dem MARO-Standard. Bitte stattdessen "Auf MARO-Standard zurücksetzen" verwenden.',
+    },
+    certAdopted: {
+        en: 'Fingerprint adopted. Please save the settings.',
+        de: 'Fingerprint übernommen. Bitte die Einstellungen speichern.',
+    },
+    certReset: {
+        en: 'MARO standard fingerprint entered. Please save the settings.',
+        de: 'MARO-Standard-Fingerprint eingetragen. Bitte die Einstellungen speichern.',
+    },
+};
+
+/**
+ * Replaces {name} placeholders
+ *
+ * @param {string} txt - Text with placeholders
+ * @param {Record<string, any>} [vars] - Values
+ * @returns {string} Text
+ */
+function fill(txt, vars) {
+    return txt.replace(/\{(\w+)\}/g, (m, k) => (vars && vars[k] !== undefined ? String(vars[k]) : m));
+}
+
+/**
+ * Clamps a configuration value into its allowed range.
+ *
+ * @param {any} val - Configured value
+ * @param {{min: number, max: number, def: number}} lim - Limits
+ * @returns {number} Valid value
+ */
+function clamp(val, lim) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) {
+        return lim.def;
+    }
+    return Math.min(lim.max, Math.max(lim.min, n));
+}
+
+class MaroCommunity extends utils.Adapter {
+    /**
+     * @param {Partial<utils.AdapterOptions>} [options] - Adapter options
+     */
+    constructor(options) {
+        super({
+            ...options,
+            name: 'maro-community',
+        });
+
+        this.queue = new RequestQueue({
+            minGapMs: C.FIXED.minGapMs,
+            coolDownMs: C.FIXED.coolDownMs,
+            maxLength: C.FIXED.maxQueueLength,
+        });
+        /** a profile request is waiting or running (avoids duplicate requests) */
+        this.profilesPending = false;
+        this.lastProfilesAt = 0;
+        /** @type {MaroClient | null} */
+        this.client = null;
+        /** @type {Set<MaroClient>} short-lived clients of the configuration dialog */
+        this.tempClients = new Set();
+        this.uiLang = 'en';
+        this.stopping = false;
+        /** Effective settings (validated in onReady) */
+        this.settings = {
+            host: '',
+            port: 443,
+            token: '',
+            fingerprint: '',
+            pollBrewMs: C.LIMITS.pollBrewSec.def * 1000,
+            pollAwakeMs: C.LIMITS.pollAwakeSec.def * 1000,
+            pollSleepMs: C.LIMITS.pollSleepSec.def * 1000,
+            pollFaultMs: C.LIMITS.pollFaultSec.def * 1000,
+            minBrewMs: C.LIMITS.minBrewSec.def * 1000,
+        };
+
+        /** @type {'unconfigured'|'ok'|'offline'|'error'} */
+        this.mode = 'ok';
+        /** @type {string | null} last real status of the machine, null = unknown */
+        this.lastStatus = null;
+        /** @type {string | null} last real status before an outage */
+        this.lastKnownStatus = null;
+        this.failCount = 0;
+        this.offlineSince = 0;
+        /** reason of the current outage (error text of the last failed request) */
+        this.offlineReason = '';
+        /** @type {boolean | null} last value written to status.awake */
+        this.awakeValue = null;
+        /** polling is slowed down by this factor after slow answers or single failures (1 = normal) */
+        this.slowFactor = 1;
+        /** @type {Record<string, string>} last warned message per area */
+        this.lastWarn = {};
+        this.certNotified = false;
+
+        /** @type {{active: string | null, profiles: any[]}} */
+        this.profileCache = { active: null, profiles: [] };
+        this.profileStatesJson = '';
+
+        /** partial = start not observed (adapter start or return from a fault while brewing): not counted */
+        this.brew = { active: false, start: 0, partial: false };
+        this.brewCount = 0;
+
+        /** @type {ioBroker.Timeout | undefined} */
+        this.statusTimer = undefined;
+        /** @type {ioBroker.Timeout | undefined} */
+        this.profilesTimer = undefined;
+        /** @type {ScheduleRunner | null} */
+        this.schedule = null;
+        /** @type {ioBroker.Interval | undefined} */
+        this.scheduleTimer = undefined;
+
+        this.on('ready', this.onReady.bind(this));
+        this.on('stateChange', this.onStateChange.bind(this));
+        this.on('message', this.onMessage.bind(this));
+        this.on('unload', this.onUnload.bind(this));
+    }
+
+    // ------------------------------------------------------------------ start / stop
+
+    async onReady() {
+        await this.setStateAsync('info.connection', false, true);
+        try {
+            const sys = await this.getForeignObjectAsync('system.config');
+            this.uiLang = sys && sys.common && sys.common.language === 'de' ? 'de' : 'en';
+        } catch {
+            this.uiLang = 'en';
+        }
+
+        const cfg = /** @type {Record<string, any>} */ (this.config);
+        this.settings = {
+            host: String(cfg.host || '').trim(),
+            port: Number(cfg.port) > 0 && Number(cfg.port) < 65536 ? Number(cfg.port) : 443,
+            token: String(cfg.token || '').trim(),
+            fingerprint: normalizeFingerprint(cfg.certFingerprint),
+            pollBrewMs: clamp(cfg.pollBrewSec, C.LIMITS.pollBrewSec) * 1000,
+            pollAwakeMs: clamp(cfg.pollAwakeSec, C.LIMITS.pollAwakeSec) * 1000,
+            pollSleepMs: clamp(cfg.pollSleepSec, C.LIMITS.pollSleepSec) * 1000,
+            pollFaultMs: clamp(cfg.pollFaultSec, C.LIMITS.pollFaultSec) * 1000,
+            minBrewMs: clamp(cfg.minBrewSec, C.LIMITS.minBrewSec) * 1000,
+        };
+
+        await this.createObjects();
+        this.subscribeStates('status.awake');
+        this.subscribeStates('profile.active');
+        this.subscribeStates('brew.countReset');
+        this.subscribeStates('schedule.enabled');
+        this.subscribeStates('schedule.skipNext');
+
+        const countState = await this.getStateAsync('brew.count');
+        this.brewCount = countState && Number.isFinite(Number(countState.val)) ? Number(countState.val) : 0;
+        const awakeState = await this.getStateAsync('status.awake');
+        this.awakeValue = awakeState ? !!awakeState.val : null;
+        await this.setChanged('brew.running', false);
+
+        const custom = this.settings.fingerprint !== normalizeFingerprint(C.DEFAULT_FINGERPRINT);
+        await this.setChanged('info.certificate', custom ? 'custom' : 'standard');
+
+        if (!this.settings.host || !this.settings.token) {
+            this.mode = 'unconfigured';
+            const missing = [!this.settings.host && 'address', !this.settings.token && 'API token']
+                .filter(Boolean)
+                .join(' and ');
+            const msg = `Not configured: ${missing} required. Please open the instance settings.`;
+            this.log.error(msg);
+            await this.setStateAsync('info.lastError', msg, true);
+            await this.setChanged('status.state', C.STATUS_UNCONFIGURED);
+            return;
+        }
+        if (!this.settings.fingerprint) {
+            this.log.warn('Certificate fingerprint invalid or empty, using the MARO standard fingerprint.');
+            this.settings.fingerprint = normalizeFingerprint(C.DEFAULT_FINGERPRINT);
+            await this.setChanged('info.certificate', 'standard');
+        } else if (custom) {
+            this.log.info(`Using a custom certificate fingerprint: ${formatFingerprint(this.settings.fingerprint)}`);
+        }
+
+        this.client = this.createClient(
+            this.settings.host,
+            this.settings.port,
+            this.settings.token,
+            this.settings.fingerprint,
+        );
+
+        // First contact
+        try {
+            const res = await this.client.getStatus();
+            if (this.stopping) {
+                return;
+            }
+            if (!(await this.applyStatus(res.status))) {
+                throw Object.assign(new Error('Answer without status value'), { kind: 'protocol' });
+            }
+            this.lastKnownStatus = this.lastStatus;
+            await this.setChanged('info.connection', true);
+            await this.setStateAsync('info.lastError', '', true);
+            const lines = await this.updateProfiles();
+            this.log.info(
+                `Connected to ${this.settings.host}, status ${this.lastStatus}${lines ? `, ${lines.length} profiles` : ''}`,
+            );
+        } catch (err) {
+            if (this.stopping) {
+                return;
+            }
+            if (err.kind === 'unreachable') {
+                this.failCount = C.FIXED.toleratedFailures;
+                await this.goOffline(err);
+            } else {
+                await this.goError('Status', err);
+            }
+        }
+        if (this.stopping) {
+            return;
+        }
+        this.scheduleStatus();
+        this.scheduleProfiles();
+        await this.setupSchedule();
+    }
+
+    // ------------------------------------------------------------------ wake-up schedule
+
+    /** Creates the schedule runner from the configuration and starts its timer. */
+    async setupSchedule() {
+        const cfg = /** @type {Record<string, any>} */ (this.config);
+        const { entries, problems } = normalizeEntries(cfg.schedule);
+        for (const p of problems) {
+            this.log.warn(`Wake-up schedule: ${p}, entry ignored.`);
+        }
+
+        // schedule.enabled: a change of the switch in the settings wins, otherwise the state keeps its value
+        // (so scripts can switch the schedule without restarting the adapter)
+        const configEnabled = !!cfg.scheduleEnabled;
+        const obj = await this.getObjectAsync('schedule.enabled');
+        const st = await this.getStateAsync('schedule.enabled');
+        let enabled = configEnabled;
+        if (
+            obj &&
+            obj.native &&
+            obj.native.configValue === configEnabled &&
+            st &&
+            st.val !== null &&
+            st.val !== undefined
+        ) {
+            enabled = !!st.val;
+        }
+        if (!obj || !obj.native || obj.native.configValue !== configEnabled) {
+            await this.extendObjectAsync('schedule.enabled', { native: { configValue: configEnabled } });
+        }
+        await this.setStateAsync('schedule.enabled', enabled, true);
+        const skip = await this.getStateAsync('schedule.skipNext');
+
+        this.schedule = new ScheduleRunner({
+            lang: this.uiLang,
+            log: {
+                info: m => !this.stopping && this.log.info(m),
+                warn: m => !this.stopping && this.log.warn(m),
+                debug: m => !this.stopping && this.log.debug(m),
+            },
+            getMachine: () => ({ reachable: this.mode === 'ok', status: this.lastStatus }),
+            refresh: () => this.updateStatus(),
+            wake: () => this.scheduleAction('preheat'),
+            sleep: () => this.scheduleAction('sleep'),
+            onSkipConsumed: () => void this.setStateAsync('schedule.skipNext', false, true),
+        });
+        this.schedule.setEntries(entries);
+        this.schedule.setEnabled(enabled);
+        this.schedule.setSkipNext(!!(skip && skip.val));
+        if (enabled) {
+            this.log.info(`Wake-up schedule active with ${entries.length} entries.`);
+        }
+        await this.updateScheduleStates();
+        this.scheduleTimer = this.setInterval(() => void this.scheduleTick(), SCHEDULE_TICK_MS);
+    }
+
+    async scheduleTick() {
+        if (!this.schedule || this.stopping) {
+            return;
+        }
+        try {
+            await this.schedule.tick();
+            await this.updateScheduleStates();
+        } catch (e) {
+            this.log.error(`Wake-up schedule failed unexpectedly: ${e.message}`);
+        }
+    }
+
+    async updateScheduleStates() {
+        if (!this.schedule || this.stopping) {
+            return;
+        }
+        const v = this.schedule.view();
+        await this.setChanged('schedule.active', v.active);
+        await this.setChanged('schedule.current', v.current);
+        await this.setChanged('schedule.next', v.next);
+    }
+
+    /**
+     * Action of the schedule; throws on failure.
+     *
+     * @param {'preheat'|'sleep'} action - Action
+     */
+    async scheduleAction(action) {
+        const blocker = this.commandBlocker();
+        if (blocker || !this.client) {
+            throw new Error(blocker || 'no client');
+        }
+        const res = await this.client.setAction(action);
+        if (this.stopping) {
+            return;
+        }
+        await this.applyStatus(res.status);
+    }
+
+    /**
+     * @param {() => void} callback - Callback
+     */
+    onUnload(callback) {
+        try {
+            this.stopping = true;
+            if (this.statusTimer) {
+                this.clearTimeout(this.statusTimer);
+            }
+            if (this.profilesTimer) {
+                this.clearTimeout(this.profilesTimer);
+            }
+            if (this.scheduleTimer) {
+                this.clearInterval(this.scheduleTimer);
+            }
+            if (this.client) {
+                this.client.destroy();
+            }
+            for (const c of this.tempClients) {
+                c.destroy();
+            }
+            this.queue.destroy();
+            this.tempClients.clear();
+            callback();
+        } catch {
+            callback();
+        }
+    }
+
+    /**
+     * @param {string} host - Host
+     * @param {number} port - Port
+     * @param {string} token - Token
+     * @param {string} fingerprint - Fingerprint
+     * @returns {MaroClient} Client sharing the request queue of this instance
+     */
+    createClient(host, port, token, fingerprint) {
+        return new MaroClient({
+            host,
+            port,
+            token,
+            fingerprint,
+            timeoutMs: C.FIXED.timeoutMs,
+            retryDelayMs: C.FIXED.retryDelayMs,
+            queue: this.queue,
+            onTiming: (method, path, result, ms) => {
+                if (!this.stopping) {
+                    this.log.debug(`${method} ${path}: ${result} in ${ms} ms`);
+                }
+            },
+        });
+    }
+
+    /**
+     * Writes an acknowledged value with quality "good" if value, ack or quality differ from the stored state.
+     * (A default value created by js-controller has quality 0x20 and is replaced this way, even if the value is equal.)
+     *
+     * @param {string} id - State id
+     * @param {ioBroker.StateValue} val - Value
+     */
+    async setChanged(id, val) {
+        await this.setStateChangedAsync(id, { val, ack: true, q: 0 });
+    }
+
+    // ------------------------------------------------------------------ objects
+
+    async createObjects() {
+        /**
+         * @param {string} en - English
+         * @param {string} de - German
+         * @returns {ioBroker.StringOrTranslated} Translated name
+         */
+        const n = (en, de) => ({ en, de });
+
+        /** @type {Array<[string, ioBroker.StringOrTranslated]>} */
+        const channels = [
+            ['info', n('Information', 'Information')],
+            ['status', n('Machine status', 'Maschinenstatus')],
+            ['profile', n('Brew profiles', 'Bezugsprofile')],
+            ['brew', n('Brews', 'Bezüge')],
+            ['schedule', n('Wake-up schedule', 'Weckzeiten')],
+        ];
+        for (const [id, name] of channels) {
+            await this.extendObjectAsync(id, { type: 'channel', common: { name }, native: {} });
+        }
+
+        /** @type {Record<string, string>} */
+        const stateLabels = {};
+        for (const s of [...C.API_STATUSES, C.STATUS_OFFLINE, C.STATUS_ERROR, C.STATUS_UNCONFIGURED]) {
+            stateLabels[s] = C.STATUS_LABELS[s] || s;
+        }
+
+        /** @type {Array<[string, Partial<ioBroker.StateCommon>]>} */
+        const states = [
+            [
+                'info.lastError',
+                {
+                    name: n('Last error', 'Letzter Fehler'),
+                    type: 'string',
+                    role: 'text',
+                    read: true,
+                    write: false,
+                    def: '',
+                },
+            ],
+            [
+                'info.certificate',
+                {
+                    name: n('Certificate fingerprint in use', 'Verwendeter Zertifikat-Fingerprint'),
+                    type: 'string',
+                    role: 'text',
+                    read: true,
+                    write: false,
+                    def: 'standard',
+                    states: { standard: 'standard', custom: 'custom' },
+                },
+            ],
+            [
+                'status.state',
+                {
+                    name: n('Status of the machine', 'Status der Maschine'),
+                    type: 'string',
+                    role: 'text',
+                    read: true,
+                    write: false,
+                    def: '',
+                    states: stateLabels,
+                },
+            ],
+            [
+                'status.awake',
+                {
+                    name: n(
+                        'Awake (true = wake up/preheat, false = sleep; false also while the heating is off)',
+                        'Wach (true = wecken/vorheizen, false = schlafen; false auch bei abgeschalteter Heizung)',
+                    ),
+                    type: 'boolean',
+                    role: 'switch',
+                    read: true,
+                    write: true,
+                    def: false,
+                },
+            ],
+            [
+                'status.screenLocked',
+                {
+                    name: n('Screen locked (preheating/preheated)', 'Display gesperrt (preheating/preheated)'),
+                    type: 'boolean',
+                    role: 'indicator',
+                    read: true,
+                    write: false,
+                    def: false,
+                },
+            ],
+            [
+                'profile.activeName',
+                {
+                    name: n('Name of the active profile', 'Name des aktiven Profils'),
+                    type: 'string',
+                    role: 'text',
+                    read: true,
+                    write: false,
+                    def: '',
+                },
+            ],
+            [
+                'profile.list',
+                {
+                    name: n('All profiles (JSON)', 'Alle Profile (JSON)'),
+                    type: 'string',
+                    role: 'json',
+                    read: true,
+                    write: false,
+                    def: '[]',
+                },
+            ],
+            [
+                'brew.running',
+                {
+                    name: n('Brew running', 'Bezug läuft'),
+                    type: 'boolean',
+                    role: 'indicator.working',
+                    read: true,
+                    write: false,
+                    def: false,
+                },
+            ],
+            [
+                'brew.lastStart',
+                {
+                    name: n('Start of the last brew', 'Beginn des letzten Bezugs'),
+                    type: 'number',
+                    role: 'date',
+                    read: true,
+                    write: false,
+                    def: 0,
+                },
+            ],
+            [
+                'brew.lastDuration',
+                {
+                    name: n('Duration of the last brew', 'Dauer des letzten Bezugs'),
+                    type: 'number',
+                    role: 'value',
+                    unit: 's',
+                    read: true,
+                    write: false,
+                    def: 0,
+                },
+            ],
+            [
+                'brew.count',
+                {
+                    name: n('Number of brews', 'Anzahl Bezüge'),
+                    type: 'number',
+                    role: 'value',
+                    read: true,
+                    write: false,
+                    def: 0,
+                },
+            ],
+            [
+                'brew.countReset',
+                {
+                    name: n('Reset brew counter', 'Bezugszähler zurücksetzen'),
+                    type: 'boolean',
+                    role: 'button',
+                    read: false,
+                    write: true,
+                    def: false,
+                },
+            ],
+            [
+                'schedule.enabled',
+                {
+                    name: n('Wake-up schedule on/off', 'Weckzeiten ein/aus'),
+                    type: 'boolean',
+                    role: 'switch.enable',
+                    read: true,
+                    write: true,
+                    def: false,
+                },
+            ],
+            [
+                'schedule.skipNext',
+                {
+                    name: n('Skip the next wake-up once', 'Nächste Weckzeit einmalig auslassen'),
+                    type: 'boolean',
+                    role: 'switch',
+                    read: true,
+                    write: true,
+                    def: false,
+                },
+            ],
+            [
+                'schedule.active',
+                {
+                    name: n('Keep-warm window running', 'Warm-halten-Zeitraum läuft'),
+                    type: 'boolean',
+                    role: 'indicator',
+                    read: true,
+                    write: false,
+                    def: false,
+                },
+            ],
+            [
+                'schedule.current',
+                {
+                    name: n('Running schedule entry (text)', 'Laufender Weckzeit-Eintrag (Text)'),
+                    type: 'string',
+                    role: 'text',
+                    read: true,
+                    write: false,
+                    def: '',
+                },
+            ],
+            [
+                'schedule.next',
+                {
+                    name: n('Next wake-up', 'Nächste Weckzeit'),
+                    type: 'number',
+                    role: 'date',
+                    read: true,
+                    write: false,
+                    def: 0,
+                },
+            ],
+        ];
+        for (const [id, common] of states) {
+            await this.extendObjectAsync(id, { type: 'state', common, native: {} });
+        }
+
+        // profile.active is replaced completely whenever the list of profiles changes
+        const existing = await this.getObjectAsync('profile.active');
+        if (!existing) {
+            await this.setObjectAsync('profile.active', this.profileActiveObject({}));
+        }
+    }
+
+    /**
+     * @param {Record<string, string>} statesMap - Profile id -> label
+     * @returns {ioBroker.SettableStateObject} Object definition
+     */
+    profileActiveObject(statesMap) {
+        return {
+            type: 'state',
+            common: {
+                name: { en: 'Active profile', de: 'Aktives Profil' },
+                type: 'string',
+                role: 'text',
+                read: true,
+                write: true,
+                def: '',
+                states: statesMap,
+            },
+            native: {},
+        };
+    }
+
+    // ------------------------------------------------------------------ polling
+
+    scheduleStatus() {
+        if (this.stopping || this.mode === 'unconfigured') {
+            return;
+        }
+        if (this.statusTimer) {
+            this.clearTimeout(this.statusTimer);
+        }
+        this.statusTimer = this.setTimeout(() => {
+            this.statusTimer = undefined;
+            void this.updateStatus().finally(() => this.scheduleStatus());
+        }, this.nextPollMs());
+    }
+
+    scheduleProfiles() {
+        if (this.stopping || this.mode === 'unconfigured') {
+            return;
+        }
+        this.profilesTimer = this.setTimeout(() => {
+            this.profilesTimer = undefined;
+            void this.updateProfiles().finally(() => this.scheduleProfiles());
+        }, C.FIXED.profilesIntervalMs);
+    }
+
+    /** @returns {number} Delay until the next status request */
+    nextPollMs() {
+        const s = this.settings;
+        if (this.mode === 'offline' || this.mode === 'error') {
+            return s.pollFaultMs;
+        }
+        let base;
+        if (this.failCount > 0) {
+            base = s.pollAwakeMs;
+        } else if (this.lastStatus === null || C.ASLEEP_STATUSES.includes(this.lastStatus)) {
+            base = s.pollSleepMs;
+        } else if (this.lastStatus === C.BREWING_STATUS) {
+            base = s.pollBrewMs;
+        } else {
+            base = s.pollAwakeMs;
+        }
+        // brake: slow answers or single failures stretch the interval (at most to the fixed maximum)
+        return Math.max(base, Math.min(base * this.slowFactor, C.FIXED.maxSlowedPollMs));
+    }
+
+    /**
+     * Adapts the brake to the duration of the last successful status request.
+     *
+     * @param {number} ms - Duration of the request
+     */
+    adaptSlowFactor(ms) {
+        if (ms > C.FIXED.slowAnswerMs) {
+            const before = this.slowFactor;
+            this.slowFactor = Math.min(this.slowFactor * 2, C.FIXED.maxSlowFactor);
+            if (this.slowFactor !== before) {
+                this.log.debug(`Slow answer (${ms} ms): polling slowed down by factor ${this.slowFactor}`);
+            }
+        } else if (ms < C.FIXED.fastAnswerMs && this.slowFactor > 1) {
+            this.slowFactor = Math.max(1, this.slowFactor / 2);
+            this.log.debug(
+                this.slowFactor === 1
+                    ? 'Answers fast again: polling back to normal'
+                    : `Answers faster: polling slowed down by factor ${this.slowFactor}`,
+            );
+        }
+    }
+
+    async updateStatus() {
+        if (!this.client || this.stopping) {
+            return;
+        }
+        let res;
+        const t0 = Date.now();
+        try {
+            res = await this.client.getStatus();
+        } catch (err) {
+            if (this.stopping) {
+                return;
+            }
+            if (err.kind !== 'unreachable') {
+                await this.goError('Status', err);
+                return;
+            }
+            this.failCount++;
+            // no extra slow-down here: the request queue already pauses 5 s after such a failure
+            if (this.mode !== 'offline') {
+                this.log.debug(`Status not reachable (${this.failCount}/${C.FIXED.toleratedFailures}): ${err.message}`);
+            }
+            // Only after several failures, so a single WLAN dropout does not flip the state
+            if (this.failCount >= C.FIXED.toleratedFailures) {
+                await this.goOffline(err);
+            }
+            return;
+        }
+        if (this.stopping) {
+            return;
+        }
+        this.adaptSlowFactor(Date.now() - t0);
+        if (!(await this.applyStatus(res.status))) {
+            await this.goError('Status', new Error('Answer without status value'));
+            return;
+        }
+        await this.markOk();
+    }
+
+    async markOk() {
+        if (this.failCount > 0 && this.mode === 'ok') {
+            this.log.debug(`Status reachable again after ${this.failCount} failed request(s)`);
+        }
+        this.failCount = 0;
+        this.lastKnownStatus = this.lastStatus;
+        await this.setChanged('info.connection', true);
+        let back = false;
+        if (this.mode === 'offline') {
+            const min = Math.round((Date.now() - this.offlineSince) / 60000);
+            this.log.info(
+                `Machine reachable again after ${min} min (was: ${this.offlineReason}), status ${this.lastStatus}`,
+            );
+            back = true;
+        } else if (this.mode === 'error') {
+            this.log.info(`Requests successful again, status ${this.lastStatus}`);
+            back = true;
+        }
+        this.mode = 'ok';
+        delete this.lastWarn.Status;
+        if (back) {
+            void this.updateProfiles(); // profiles may have changed meanwhile
+        }
+    }
+
+    /**
+     * Machine regarded as switched off: report once, then check every pollFault seconds.
+     *
+     * @param {any} err - Last error
+     */
+    async goOffline(err) {
+        if (this.mode === 'offline') {
+            return;
+        }
+        this.mode = 'offline';
+        this.offlineSince = Date.now();
+        this.offlineReason = err.message;
+        this.lastStatus = null;
+        this.lastWarn = {};
+        await this.abortBrew('machine not reachable');
+        const how =
+            this.lastKnownStatus === 'shutting_down'
+                ? 'Machine switched off'
+                : 'Machine unreachable (switched off or network problem)';
+        const s = this.settings;
+        this.log.info(`${how}, retry every ${s.pollFaultMs / 1000} s (${err.message})`);
+        await this.setChanged('info.connection', false);
+        await this.setChanged('status.state', C.STATUS_OFFLINE);
+        await this.writeAwake(false);
+        await this.setChanged('status.screenLocked', false);
+        await this.setChanged('info.lastError', `Status: ${err.message}`);
+    }
+
+    /**
+     * Machine answers, but the request fails (token, certificate, unexpected answer).
+     * Warn once per kind of error; status.awake and status.screenLocked stay unchanged.
+     *
+     * @param {string} area - Area for throttled logging
+     * @param {any} err - Error
+     */
+    async goError(area, err) {
+        this.failCount = 0; // an answer came, so the machine is switched on
+        if (this.mode === 'offline') {
+            this.log.info('Machine answers again, but the requests fail.');
+        }
+        if (this.mode !== 'error') {
+            this.lastStatus = null;
+            await this.abortBrew('request failed');
+        }
+        this.mode = 'error';
+        await this.warnOnce(area, err.message);
+        await this.setChanged('info.connection', false);
+        await this.setChanged('status.state', C.STATUS_ERROR);
+        if (err.kind === 'certificate') {
+            await this.notifyCertificate(err.message);
+        }
+    }
+
+    /**
+     * @param {string} area - Area (Status, Profiles)
+     * @param {string} message - Message
+     */
+    async warnOnce(area, message) {
+        await this.setChanged('info.lastError', `${area}: ${message}`);
+        if (this.lastWarn[area] !== message) {
+            this.log.warn(`${area}: ${message}`);
+            this.lastWarn[area] = message;
+        }
+    }
+
+    /**
+     * Sends a notification of the ioBroker notification system once per adapter start.
+     *
+     * @param {string} message - Message
+     */
+    async notifyCertificate(message) {
+        if (this.certNotified) {
+            return;
+        }
+        this.certNotified = true;
+        try {
+            const register = /** @type {any} */ (this).registerNotification;
+            if (typeof register === 'function') {
+                await register.call(this, 'maro-community', 'certificateMismatch', message);
+            }
+        } catch (e) {
+            this.log.debug(`Could not register notification: ${e.message}`);
+        }
+    }
+
+    /**
+     * Writes the status and derived values. Detects brews.
+     *
+     * @param {any} raw - Status value of the API
+     * @returns {Promise<boolean>} false if the value is empty
+     */
+    async applyStatus(raw) {
+        const s = raw === undefined || raw === null ? '' : String(raw).trim();
+        if (!s) {
+            return false;
+        }
+        const prev = this.lastStatus;
+        const startObserved = prev !== null;
+        if (prev !== s) {
+            this.log.debug(`Status ${prev === null ? '(unknown)' : prev} -> ${s}`);
+        }
+        this.lastStatus = s;
+        await this.setChanged('status.state', s);
+        await this.writeAwake(!C.ASLEEP_STATUSES.includes(s));
+        await this.setChanged('status.screenLocked', C.LOCKED_STATUSES.includes(s));
+        await this.trackBrew(s, startObserved);
+        return true;
+    }
+
+    /**
+     * @param {boolean} val - Value
+     * @param {boolean} [force] - Write even if unchanged (acknowledge a command)
+     */
+    async writeAwake(val, force) {
+        this.awakeValue = val;
+        if (force) {
+            await this.setStateAsync('status.awake', val, true);
+        } else {
+            await this.setChanged('status.awake', val);
+        }
+    }
+
+    // ------------------------------------------------------------------ brew detection
+
+    /**
+     * @param {string} next - New status
+     * @param {boolean} startObserved - false if the previous status is unknown (adapter start, after a fault)
+     */
+    async trackBrew(next, startObserved) {
+        const isBrewing = next === C.BREWING_STATUS;
+        if (isBrewing && !this.brew.active) {
+            this.brew = { active: true, start: Date.now(), partial: !startObserved };
+            await this.setChanged('brew.running', true);
+            this.log.debug(startObserved ? 'Brew started' : 'Brew already running, start unknown: will not be counted');
+            // from now on nextPollMs() returns the brew interval
+            return;
+        }
+        if (!isBrewing && this.brew.active) {
+            const durationMs = Date.now() - this.brew.start;
+            const start = this.brew.start;
+            const partial = this.brew.partial;
+            this.brew = { active: false, start: 0, partial: false };
+            await this.setChanged('brew.running', false);
+            const s = this.settings;
+            const seconds = Math.round(durationMs / 100) / 10;
+            if (partial) {
+                this.log.debug(`Brew not counted, its start was not observed (${seconds} s seen)`);
+                return;
+            }
+            if (durationMs < s.minBrewMs) {
+                this.log.debug(`Short brewing phase not counted: ${seconds} s`);
+                return;
+            }
+            this.brewCount++;
+            await this.setStateAsync('brew.lastStart', start, true);
+            await this.setStateAsync('brew.lastDuration', seconds, true);
+            await this.setStateAsync('brew.count', this.brewCount, true);
+            this.log.info(`Brew finished: ${seconds} s (count ${this.brewCount})`);
+        }
+    }
+
+    /**
+     * Running brew is not counted (machine unreachable, error).
+     *
+     * @param {string} reason - Reason for the log
+     */
+    async abortBrew(reason) {
+        if (!this.brew.active) {
+            return;
+        }
+        this.brew = { active: false, start: 0, partial: false };
+        await this.setChanged('brew.running', false);
+        this.log.debug(`Brew not counted: ${reason}`);
+    }
+
+    // ------------------------------------------------------------------ profiles
+
+    /** @returns {Promise<string[] | null>} Lines for the log or null */
+    async updateProfiles() {
+        if (!this.client || this.stopping || this.mode !== 'ok' || this.failCount > 0) {
+            return null;
+        }
+        // no second request while one is waiting/running or shortly after a successful one
+        if (this.profilesPending || Date.now() - this.lastProfilesAt < C.FIXED.profilesMinDistanceMs) {
+            return null;
+        }
+        this.profilesPending = true;
+        let data;
+        try {
+            data = await this.client.getProfiles();
+            this.lastProfilesAt = Date.now();
+        } catch (err) {
+            if (this.stopping) {
+                return null;
+            }
+            // Reachability is decided by the status requests only
+            if (err.kind !== 'unreachable' && err.kind !== 'stopped') {
+                await this.warnOnce('Profiles', err.message);
+            }
+            return null;
+        } finally {
+            this.profilesPending = false;
+        }
+        if (this.stopping) {
+            return null;
+        }
+        const lines = await this.applyProfiles(data);
+        if (this.lastWarn.Profiles) {
+            delete this.lastWarn.Profiles;
+            this.log.info('Profiles readable again.');
+        }
+        return lines;
+    }
+
+    /**
+     * @param {any} data - Answer of /api/profiles
+     * @param {boolean} [forceActive] - Acknowledge profile.active even if unchanged
+     * @returns {Promise<string[]>} Lines for the log
+     */
+    async applyProfiles(data, forceActive) {
+        const profiles = Array.isArray(data && data.profiles)
+            ? data.profiles.filter(p => p && p.id !== undefined && p.id !== null)
+            : [];
+        const active = data && typeof data.active === 'string' && data.active.trim() ? data.active.trim() : null;
+        this.profileCache = { active, profiles };
+
+        const txt = v => (v === undefined || v === null ? '' : String(v));
+        /** @type {Record<string, string>} */
+        const statesMap = {};
+        for (const p of profiles) {
+            statesMap[String(p.id)] = `${txt(p.roaster)} · ${txt(p.coffee)}: ${txt(p.name)}`;
+        }
+        const json = JSON.stringify(statesMap);
+        if (json !== this.profileStatesJson) {
+            this.profileStatesJson = json;
+            await this.setObjectAsync('profile.active', this.profileActiveObject(statesMap));
+        }
+        const activeProfile = profiles.find(p => String(p.id) === active);
+        await this.setChanged('profile.list', JSON.stringify(profiles));
+        if (forceActive) {
+            await this.setStateAsync('profile.active', active || '', true);
+        } else {
+            await this.setChanged('profile.active', active || '');
+        }
+        await this.setChanged('profile.activeName', activeProfile ? txt(activeProfile.name) : '');
+        return profiles.map(
+            p =>
+                `${String(p.id) === active ? '* ' : '  '}${p.id} | ${txt(p.name)} | ${txt(p.roaster)} / ${txt(p.coffee)} | ${txt(p.mode)}`,
+        );
+    }
+
+    // ------------------------------------------------------------------ commands
+
+    /**
+     * @param {string} id - State id
+     * @param {ioBroker.State | null | undefined} state - State
+     */
+    async onStateChange(id, state) {
+        if (!state || state.ack || this.stopping) {
+            return;
+        }
+        const local = id.substring(this.namespace.length + 1);
+        try {
+            if (local === 'status.awake') {
+                await this.commandAwake(!!state.val);
+            } else if (local === 'profile.active') {
+                await this.commandProfile(state.val);
+            } else if (local === 'brew.countReset') {
+                await this.commandCountReset();
+            } else if (local === 'schedule.enabled') {
+                await this.commandScheduleEnabled(!!state.val);
+            } else if (local === 'schedule.skipNext') {
+                await this.commandScheduleSkip(!!state.val);
+            }
+        } catch (e) {
+            this.log.error(`Command ${local} failed unexpectedly: ${e.message}`);
+        }
+    }
+
+    /** @returns {string | null} Reason why commands are impossible, or null */
+    commandBlocker() {
+        if (this.mode === 'unconfigured') {
+            return 'adapter not configured';
+        }
+        if (this.mode === 'offline') {
+            return 'machine not reachable (switched off?)';
+        }
+        if (this.mode === 'error') {
+            return 'requests to the machine fail, see info.lastError';
+        }
+        return null;
+    }
+
+    /**
+     * @param {boolean} wanted - true = preheat, false = sleep
+     */
+    async commandAwake(wanted) {
+        const action = wanted ? 'preheat' : 'sleep';
+        const blocker = this.commandBlocker();
+        if (blocker || !this.client) {
+            this.log.warn(`Command ${action} not sent: ${blocker}`);
+            await this.writeAwake(this.mode === 'offline' ? false : !!this.awakeValue, true);
+            return;
+        }
+        try {
+            const res = await this.client.setAction(action);
+            if (this.stopping) {
+                return;
+            }
+            if (await this.applyStatus(res.status)) {
+                await this.writeAwake(!C.ASLEEP_STATUSES.includes(String(this.lastStatus)), true);
+            } else {
+                await this.writeAwake(wanted, true);
+            }
+            this.log.info(`Command ${action} executed, status ${res.status || '?'}`);
+            if (!wanted && this.schedule) {
+                this.schedule.userSlept();
+            }
+        } catch (err) {
+            if (this.stopping) {
+                return;
+            }
+            if (err.kind === 'superseded') {
+                this.log.debug(`Command ${action} replaced by a newer command before it was sent`);
+                return; // the newer command acknowledges the state
+            }
+            const msg = `Command ${action} failed: ${err.kind === 'busy' ? 'machine busy (409)' : err.message}`;
+            this.log.warn(msg);
+            await this.setStateAsync('info.lastError', msg, true);
+            await this.updateStatus(); // write back the real state
+            await this.writeAwake(this.mode === 'offline' ? false : !!this.awakeValue, true);
+        }
+    }
+
+    /**
+     * @param {any} val - Wanted profile id
+     */
+    async commandProfile(val) {
+        const id = String(val === null || val === undefined ? '' : val).trim();
+        const reject = async msg => {
+            this.log.warn(`Profile selection: ${msg}`);
+            await this.setStateAsync('info.lastError', `Profile selection: ${msg}`, true);
+            await this.setStateAsync('profile.active', this.profileCache.active || '', true);
+        };
+        const blocker = this.commandBlocker();
+        if (blocker || !this.client) {
+            return reject(`not sent, ${blocker}`);
+        }
+        if (!C.PROFILE_ID_RE.test(id)) {
+            return reject(`invalid profile id "${id}", expected e.g. "0/0/1"`);
+        }
+        if (this.profileCache.profiles.length && !this.profileCache.profiles.some(p => String(p.id) === id)) {
+            return reject(`unknown profile id ${id}`);
+        }
+        try {
+            const res = await this.client.setProfile(id);
+            if (this.stopping) {
+                return;
+            }
+            await this.applyProfiles(res, true);
+            this.log.info(`Profile ${id} active.`);
+        } catch (err) {
+            if (this.stopping) {
+                return;
+            }
+            if (err.kind === 'superseded') {
+                this.log.debug(`Profile ${id} replaced by a newer selection before it was sent`);
+                return; // the newer selection acknowledges the state
+            }
+            await reject(err.kind === 'busy' ? 'machine busy (409)' : err.message);
+        }
+    }
+
+    /**
+     * @param {boolean} on - Schedule on/off
+     */
+    async commandScheduleEnabled(on) {
+        if (this.schedule) {
+            this.schedule.setEnabled(on);
+        }
+        await this.setStateAsync('schedule.enabled', on, true);
+        this.log.info(`Wake-up schedule ${on ? 'switched on' : 'switched off'}.`);
+        await this.updateScheduleStates();
+    }
+
+    /**
+     * @param {boolean} on - Skip the next start once
+     */
+    async commandScheduleSkip(on) {
+        if (this.schedule) {
+            this.schedule.setSkipNext(on);
+        }
+        await this.setStateAsync('schedule.skipNext', on, true);
+        if (on) {
+            this.log.info('The next wake-up will be skipped once.');
+        }
+    }
+
+    async commandCountReset() {
+        this.brewCount = 0;
+        await this.setStateAsync('brew.count', 0, true);
+        await this.setStateAsync('brew.countReset', true, true);
+        this.log.info('Brew counter reset.');
+    }
+
+    // ------------------------------------------------------------------ messages of the configuration dialog
+
+    /**
+     * @param {string} key - Text key
+     * @param {Record<string, any>} [vars] - Values
+     * @returns {string} Text in the system language
+     */
+    t(key, vars) {
+        const entry = TEXTS[key];
+        return fill((entry && (entry[this.uiLang] || entry.en)) || key, vars);
+    }
+
+    /**
+     * @param {ioBroker.Message} obj - Message
+     */
+    async onMessage(obj) {
+        if (!obj || !obj.command || !obj.callback) {
+            return;
+        }
+        const msg = obj.message && typeof obj.message === 'object' ? obj.message : {};
+        let answer;
+        try {
+            switch (obj.command) {
+                case 'testConnection':
+                    answer = await this.msgTestConnection(msg);
+                    break;
+                case 'fetchCertificate':
+                    answer = await this.msgFetchCertificate(msg);
+                    break;
+                case 'adoptCertificate':
+                    answer = this.msgAdoptCertificate(msg);
+                    break;
+                case 'resetCertificate':
+                    answer = {
+                        native: { certFingerprint: C.DEFAULT_FINGERPRINT, certCustomSince: '' },
+                        result: this.t('certReset'),
+                    };
+                    break;
+                default:
+                    answer = { error: `Unknown command ${obj.command}` };
+            }
+        } catch (e) {
+            answer = { error: e.message };
+        }
+        if (!this.stopping) {
+            this.sendTo(obj.from, obj.command, answer, obj.callback);
+        }
+    }
+
+    /**
+     * @param {Record<string, any>} msg - Values from the dialog
+     * @returns {{host: string, port: number}} Host and port
+     */
+    dialogTarget(msg) {
+        const host = String(msg.host || '').trim();
+        const port = Number(msg.port) > 0 && Number(msg.port) < 65536 ? Number(msg.port) : this.settings.port;
+        return { host, port };
+    }
+
+    /**
+     * @param {Record<string, any>} msg - Values from the dialog
+     * @returns {Promise<Record<string, any>>} Answer
+     */
+    async msgTestConnection(msg) {
+        const { host, port } = this.dialogTarget(msg);
+        const token = String(msg.token || '').trim();
+        const fingerprint = normalizeFingerprint(msg.fingerprint);
+        if (!host) {
+            return { error: this.t('missingHost') };
+        }
+        if (!token) {
+            return { error: this.t('missingToken') };
+        }
+        if (!fingerprint) {
+            return { error: this.t('invalidFingerprint') };
+        }
+        const client = this.createClient(host, port, token, fingerprint);
+        this.tempClients.add(client);
+        try {
+            const st = await client.getStatus();
+            const pr = await client.getProfiles();
+            const count = Array.isArray(pr.profiles) ? pr.profiles.length : 0;
+            return { result: this.t('testOk', { status: st.status, count }) };
+        } catch (err) {
+            if (err.kind === 'unreachable') {
+                return { error: this.t('unreachable', { error: err.message }) };
+            }
+            return { error: this.t('testFailed', { error: err.message }) };
+        } finally {
+            client.destroy();
+            this.tempClients.delete(client);
+        }
+    }
+
+    /**
+     * @param {Record<string, any>} msg - Values from the dialog
+     * @returns {Promise<Record<string, any>>} Answer
+     */
+    async msgFetchCertificate(msg) {
+        const { host, port } = this.dialogTarget(msg);
+        if (!host) {
+            return { error: this.t('missingHost') };
+        }
+        const client = this.createClient(host, port, '', String(msg.fingerprint || ''));
+        this.tempClients.add(client);
+        try {
+            const c = await client.fetchCertificate();
+            const info = this.t('certInfo', {
+                ...c,
+                compare: c.matches ? this.t('certMatches') : this.t('certDiffers'),
+            });
+            const isDefault = normalizeFingerprint(c.fingerprint) === normalizeFingerprint(C.DEFAULT_FINGERPRINT);
+            return {
+                native: { _certInfo: info, _certFp: c.fingerprint, _certIsDefault: isDefault, _certConfirm: false },
+            };
+        } catch (err) {
+            return { error: this.t('certReadFailed', { error: err.message }) };
+        } finally {
+            client.destroy();
+            this.tempClients.delete(client);
+        }
+    }
+
+    /**
+     * @param {Record<string, any>} msg - Values from the dialog
+     * @returns {Record<string, any>} Answer
+     */
+    msgAdoptCertificate(msg) {
+        if (msg.confirmed !== true && msg.confirmed !== 'true') {
+            return { error: this.t('certNothingToAdopt') };
+        }
+        const fp = formatFingerprint(msg.fingerprint);
+        if (!fp) {
+            return { error: this.t('certNothingToAdopt') };
+        }
+        if (normalizeFingerprint(fp) === normalizeFingerprint(C.DEFAULT_FINGERPRINT)) {
+            return { error: this.t('certIsStandard') };
+        }
+        return {
+            native: {
+                certFingerprint: fp,
+                certCustomSince: new Date().toISOString().substring(0, 10),
+                _certConfirm: false,
+            },
+            result: this.t('certAdopted'),
+        };
+    }
+}
+
+if (require.main !== module) {
+    // Export the constructor in compact mode
+    /**
+     * @param {Partial<utils.AdapterOptions>} [options] - Adapter options
+     */
+    module.exports = options => new MaroCommunity(options);
+} else {
+    // otherwise start the instance directly
+    new MaroCommunity();
+}
