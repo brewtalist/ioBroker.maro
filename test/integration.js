@@ -138,15 +138,32 @@ tests.integration(path.join(__dirname, '..'), {
 
             it('puts the machine to sleep and wakes it up (screen locked)', async function () {
                 this.timeout(20000);
+                // status.awake and status.screenLocked are written a few ms after status.state
                 await write('status.awake', false);
-                await waitFor(async () => (await st('status.state')).val === 'sleeping', 10000, 'sleeping');
-                const awake = await st('status.awake');
-                expect(awake.val).to.equal(false);
-                expect(awake.ack).to.equal(true);
+                await waitFor(
+                    async () => {
+                        const awake = await st('status.awake');
+                        return (
+                            (await st('status.state')).val === 'sleeping' && awake.val === false && awake.ack === true
+                        );
+                    },
+                    10000,
+                    'sleeping, acknowledged',
+                );
                 await write('status.awake', true);
-                await waitFor(async () => (await st('status.state')).val === 'preheated', 10000, 'preheated');
-                expect((await st('status.awake')).ack).to.equal(true);
-                expect((await st('status.screenLocked')).val).to.equal(true);
+                await waitFor(
+                    async () => {
+                        const awake = await st('status.awake');
+                        return (
+                            (await st('status.state')).val === 'preheated' &&
+                            awake.val === true &&
+                            awake.ack === true &&
+                            (await st('status.screenLocked')).val === true
+                        );
+                    },
+                    10000,
+                    'preheated, acknowledged, screen locked',
+                );
                 expect(sim.log.filter(l => l.url === '/api/action').map(l => JSON.parse(l.body).action)).to.deep.equal([
                     'sleep',
                     'preheat',
@@ -199,7 +216,8 @@ tests.integration(path.join(__dirname, '..'), {
                 expect(sim.requests - requestsAtStart).to.be.within(3, 6);
                 sim.status = 'idle';
                 await waitFor(async () => (await st('brew.running')).val === false, 6000, 'brew finished');
-                expect((await st('brew.count')).val).to.equal(before + 1);
+                // brew.count is written last, a few ms after brew.running
+                await waitFor(async () => (await st('brew.count')).val === before + 1, 5000, 'brew counted');
                 const duration = (await st('brew.lastDuration')).val;
                 expect(duration).to.be.within(4, 8);
                 expect((await st('brew.lastStart')).val).to.be.above(Date.now() - 30000);
@@ -233,8 +251,12 @@ tests.integration(path.join(__dirname, '..'), {
                 expect(harness.getLogs('warn').filter(l => /401/.test(l.message))).to.have.length(1);
                 expect(harness.hasLog(/switched off/)).to.equal(false);
                 sim.token = TOKEN;
-                await waitFor(async () => (await st('status.state')).val === 'idle', 15000, 'recovered');
-                expect((await st('info.connection')).val).to.equal(true);
+                // info.connection is written a few ms after status.state
+                await waitFor(
+                    async () => (await st('status.state')).val === 'idle' && (await st('info.connection')).val === true,
+                    15000,
+                    'recovered',
+                );
             });
 
             it('ignores commands while in error state', async function () {
@@ -255,15 +277,24 @@ tests.integration(path.join(__dirname, '..'), {
                 harness.clearLogs();
                 const port = sim.port;
                 await sim.stop();
-                await waitFor(async () => (await st('status.state')).val === 'offline', 45000, 'offline');
+                // status.awake is written a few ms after status.state
+                await waitFor(
+                    async () =>
+                        (await st('status.state')).val === 'offline' && (await st('status.awake')).val === false,
+                    45000,
+                    'offline',
+                );
                 expect((await st('info.connection')).val).to.equal(false);
-                expect((await st('status.awake')).val).to.equal(false);
                 expect(harness.getLogs('warn')).to.have.length(0);
                 expect(harness.getLogs('info').filter(l => /unreachable/.test(l.message))).to.have.length(1);
                 sim.port = port;
                 await sim.start();
-                await waitFor(async () => (await st('status.state')).val === 'idle', 30000, 'back');
-                expect((await st('info.connection')).val).to.equal(true);
+                // info.connection is written a few ms after status.state
+                await waitFor(
+                    async () => (await st('status.state')).val === 'idle' && (await st('info.connection')).val === true,
+                    30000,
+                    'back',
+                );
                 // the log line is written a few ms after the state change
                 await waitFor(async () => harness.hasLog(/reachable again/, 'info'), 5000, 'log line');
             });
@@ -423,8 +454,14 @@ tests.integration(path.join(__dirname, '..'), {
                 this.timeout(120000);
                 await waitFor(async () => sim.status === 'preheated', 100000, 'wake-up');
                 expect(Date.now()).to.be.at.least(start.at);
-                await waitFor(async () => (await st('schedule.active')).val === true, 15000, 'schedule.active');
-                expect((await st('schedule.current')).val).to.match(/10 min/);
+                // schedule.current is written a few ms after schedule.active
+                await waitFor(
+                    async () =>
+                        (await st('schedule.active')).val === true &&
+                        /10 min/.test(String((await st('schedule.current')).val)),
+                    15000,
+                    'schedule.active and schedule.current',
+                );
                 await waitFor(async () => harness.hasLog(/machine woken up/, 'info'), 5000, 'log line');
             });
 
@@ -448,8 +485,12 @@ tests.integration(path.join(__dirname, '..'), {
                 this.timeout(30000);
                 await write('schedule.enabled', false);
                 await waitFor(async () => (await st('schedule.enabled')).ack === true, 10000, 'ack');
-                await waitFor(async () => (await st('schedule.active')).val === false, 15000, 'inactive');
-                expect((await st('schedule.next')).val).to.equal(0);
+                // schedule.next is written a few ms after schedule.active
+                await waitFor(
+                    async () => (await st('schedule.active')).val === false && (await st('schedule.next')).val === 0,
+                    15000,
+                    'inactive, no next start',
+                );
                 await harness.stopAdapter();
             });
         });
