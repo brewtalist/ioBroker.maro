@@ -44,7 +44,7 @@
             "zh-cn": "通过本地 API 连接 MARO Model 1 意式咖啡机的非官方适配器"
         },
         "authors": [
-            "brewtalist <61181368+brewtalist@users.noreply.github.com>"
+            "brewtalist <brewtalist@hiddessen.de>"
         ],
         "keywords": [
             "maro",

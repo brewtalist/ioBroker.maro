@@ -202,7 +202,7 @@ integrations, whose work helped a lot:
 ## License
 MIT License
 
-Copyright (c) 2026 brewtalist <61181368+brewtalist@users.noreply.github.com>
+Copyright (c) 2026 brewtalist <brewtalist@hiddessen.de>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
