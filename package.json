@@ -4,7 +4,7 @@
   "description": "Unofficial adapter for MARO Model 1 espresso machines via the local API",
   "author": {
     "name": "brewtalist",
-    "email": "61181368+brewtalist@users.noreply.github.com"
+    "email": "brewtalist@hiddessen.de"
   },
   "contributors": [],
   "homepage": "https://github.com/brewtalist/ioBroker.maro-community",
