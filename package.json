@@ -3,11 +3,11 @@
   "version": "0.2.3",
   "description": "Unofficial adapter for MARO Model 1 espresso machines via the local API",
   "author": {
-    "name": "th4git",
-    "email": "61181368+th4git@users.noreply.github.com"
+    "name": "brewtalist",
+    "email": "61181368+brewtalist@users.noreply.github.com"
   },
   "contributors": [],
-  "homepage": "https://github.com/th4git/ioBroker.maro-community",
+  "homepage": "https://github.com/brewtalist/ioBroker.maro-community",
   "license": "MIT",
   "keywords": [
     "maro",
@@ -17,7 +17,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/th4git/ioBroker.maro-community.git"
+    "url": "https://github.com/brewtalist/ioBroker.maro-community.git"
   },
   "engines": {
     "node": ">= 22"
@@ -60,7 +60,7 @@
     "release": "release-script"
   },
   "bugs": {
-    "url": "https://github.com/th4git/ioBroker.maro-community/issues"
+    "url": "https://github.com/brewtalist/ioBroker.maro-community/issues"
   },
   "readmeFilename": "README.md"
 }

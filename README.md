@@ -6,7 +6,7 @@
 ![Number of Installations](https://iobroker.live/badges/maro-community-installed.svg)
 ![Current version in stable repository](https://iobroker.live/badges/maro-community-stable.svg)
 
-**Tests:** ![Test and Release](https://github.com/th4git/ioBroker.maro-community/workflows/Test%20and%20Release/badge.svg)
+**Tests:** ![Test and Release](https://github.com/brewtalist/ioBroker.maro-community/workflows/Test%20and%20Release/badge.svg)
 
 ## MARO Model 1 adapter for ioBroker (community)
 
@@ -197,12 +197,12 @@ integrations, whose work helped a lot:
 -->
 
 ### 0.2.3 (2026-12-12)
-* (th4git) initial release: status, wake-up/sleep, profile selection, brew detection and counter, wake-up schedule with "keep warm", certificate pinning, careful handling of requests to the machine
+* (brewtalist) initial release: status, wake-up/sleep, profile selection, brew detection and counter, wake-up schedule with "keep warm", certificate pinning, careful handling of requests to the machine
 
 ## License
 MIT License
 
-Copyright (c) 2026 th4git <61181368+th4git@users.noreply.github.com>
+Copyright (c) 2026 brewtalist <61181368+brewtalist@users.noreply.github.com>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
