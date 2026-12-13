@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "maro",
-        "version": "0.3.0",
+        "version": "0.3.1",
         "news": {
+            "0.3.1": {
+                "en": "Releases are published automatically from GitHub with npm provenance; older changelog entries moved to CHANGELOG_OLD.md; no functional changes",
+                "de": "Versionen werden automatisch aus GitHub mit npm-Provenance veröffentlicht; ältere Changelog-Einträge nach CHANGELOG_OLD.md verschoben; keine funktionalen Änderungen",
+                "ru": "Версии публикуются автоматически из GitHub с npm provenance; старые записи журнала изменений перенесены в CHANGELOG_OLD.md; без функциональных изменений",
+                "pt": "As versões são publicadas automaticamente a partir do GitHub com npm provenance; entradas antigas do changelog movidas para CHANGELOG_OLD.md; sem alterações funcionais",
+                "nl": "Versies worden automatisch vanuit GitHub gepubliceerd met npm-provenance; oudere changelog-items verplaatst naar CHANGELOG_OLD.md; geen functionele wijzigingen",
+                "fr": "Les versions sont publiées automatiquement depuis GitHub avec la provenance npm ; anciennes entrées du journal déplacées dans CHANGELOG_OLD.md ; aucune modification fonctionnelle",
+                "it": "Le versioni vengono pubblicate automaticamente da GitHub con npm provenance; le voci più vecchie del changelog sono state spostate in CHANGELOG_OLD.md; nessuna modifica funzionale",
+                "es": "Las versiones se publican automáticamente desde GitHub con npm provenance; las entradas antiguas del registro de cambios se movieron a CHANGELOG_OLD.md; sin cambios funcionales",
+                "pl": "Wersje są publikowane automatycznie z GitHub z npm provenance; starsze wpisy dziennika zmian przeniesiono do CHANGELOG_OLD.md; bez zmian funkcjonalnych",
+                "uk": "Версії публікуються автоматично з GitHub з npm provenance; старі записи журналу змін перенесено до CHANGELOG_OLD.md; без функціональних змін",
+                "zh-cn": "版本通过 npm 来源证明从 GitHub 自动发布；较早的更新日志条目已移至 CHANGELOG_OLD.md；无功能变更"
+            },
             "0.3.0": {
                 "en": "Adapter renamed from maro-community to maro (npm package iobroker.maro). Existing installations: install maro, enter the settings again, then remove maro-community.",
                 "de": "Adapter von maro-community in maro umbenannt (npm-Paket iobroker.maro). Bestehende Installationen: maro installieren, Einstellungen neu eintragen, danach maro-community entfernen.",
