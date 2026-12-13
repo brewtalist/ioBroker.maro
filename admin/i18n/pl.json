@@ -57,5 +57,11 @@
     "optSat": "Sobota",
     "optSun": "Niedziela",
     "txtScheduleIntended": "Zalecany sposób użycia: włącz tryb oszczędzania energii w ekspresie MARO i zostaw go stale włączonego. Wtedy sam wyłącza grzanie, gdy nie jest używany, a harmonogram dba o to, by był nagrzany o wybranych godzinach.",
-    "txtScheduleKnownIssue": "Znany problem: w trybie czuwania ekspres MARO czasami nie jest dostępny w sieci. Przy oprogramowaniu 2.2.0 obserwowano to mniej więcej co godzinę przez 20 do 30 minut, również bez adaptera. Adapter nie ma na to wpływu. Jeśli godzina wybudzenia przypada na taką fazę, nie może zostać wykonana."
+    "txtScheduleKnownIssue": "Znany problem: w trybie czuwania ekspres MARO czasami nie jest dostępny w sieci. Przy oprogramowaniu 2.2.0 obserwowano to mniej więcej co godzinę przez 20 do 30 minut, również bez adaptera. Adapter nie ma na to wpływu. Jeśli godzina wybudzenia przypada na taką fazę, nie może zostać wykonana.",
+    "10 min": "10 min",
+    "20 min": "20 min",
+    "30 min": "30 min",
+    "40 min": "40 min",
+    "50 min": "50 min",
+    "60 min": "60 min"
 }

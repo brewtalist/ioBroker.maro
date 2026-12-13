@@ -57,5 +57,11 @@
     "optSat": "Samedi",
     "optSun": "Dimanche",
     "txtScheduleIntended": "Utilisation prévue de la programmation : activez le mode d'économie d'énergie de votre MARO et laissez la machine allumée en permanence. Elle éteint alors d'elle-même son chauffage lorsqu'elle n'est pas utilisée, et la programmation veille à ce qu'elle soit préchauffée à vos heures.",
-    "txtScheduleKnownIssue": "Problème connu : en veille, la MARO n'est parfois pas accessible via le réseau. Avec le firmware 2.2.0, cela a été observé environ toutes les heures pendant 20 à 30 minutes, même sans l'adaptateur. L'adaptateur n'a aucune influence sur ce point. Si une heure de réveil tombe dans une telle phase, elle ne peut pas être exécutée."
+    "txtScheduleKnownIssue": "Problème connu : en veille, la MARO n'est parfois pas accessible via le réseau. Avec le firmware 2.2.0, cela a été observé environ toutes les heures pendant 20 à 30 minutes, même sans l'adaptateur. L'adaptateur n'a aucune influence sur ce point. Si une heure de réveil tombe dans une telle phase, elle ne peut pas être exécutée.",
+    "10 min": "10 min",
+    "20 min": "20 min",
+    "30 min": "30 min",
+    "40 min": "40 min",
+    "50 min": "50 min",
+    "60 min": "60 min"
 }

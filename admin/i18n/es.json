@@ -57,5 +57,11 @@
     "optSat": "Sábado",
     "optSun": "Domingo",
     "txtScheduleIntended": "Uso previsto del horario: active el modo de ahorro de energía en su MARO y deje la máquina encendida de forma permanente. Así apagará la calefacción por sí misma cuando no se use, y el horario se encarga de que esté precalentada a sus horas.",
-    "txtScheduleKnownIssue": "Problema conocido: en reposo, la MARO a veces no es accesible a través de la red. Con el firmware 2.2.0 se observó aproximadamente cada hora durante 20 a 30 minutos, incluso sin el adaptador. El adaptador no influye en ello. Si una hora de activación cae en una de estas fases, no se puede ejecutar."
+    "txtScheduleKnownIssue": "Problema conocido: en reposo, la MARO a veces no es accesible a través de la red. Con el firmware 2.2.0 se observó aproximadamente cada hora durante 20 a 30 minutos, incluso sin el adaptador. El adaptador no influye en ello. Si una hora de activación cae en una de estas fases, no se puede ejecutar.",
+    "10 min": "10 min",
+    "20 min": "20 min",
+    "30 min": "30 min",
+    "40 min": "40 min",
+    "50 min": "50 min",
+    "60 min": "60 min"
 }

@@ -57,5 +57,11 @@
     "optSat": "Saturday",
     "optSun": "Sunday",
     "txtScheduleIntended": "How the schedule is meant to be used: activate the energy-saving mode on your MARO and leave the machine switched on permanently. It then switches its heating off by itself when it is not used, and the schedule makes sure it is preheated at your times.",
-    "txtScheduleKnownIssue": "Known issue: in standby the MARO is at times not reachable via the network. With firmware 2.2.0 this was observed about every hour for 20 to 30 minutes, even without the adapter. The adapter has no influence on this. If a wake-up time falls into such a phase, it cannot be carried out."
+    "txtScheduleKnownIssue": "Known issue: in standby the MARO is at times not reachable via the network. With firmware 2.2.0 this was observed about every hour for 20 to 30 minutes, even without the adapter. The adapter has no influence on this. If a wake-up time falls into such a phase, it cannot be carried out.",
+    "10 min": "10 min",
+    "20 min": "20 min",
+    "30 min": "30 min",
+    "40 min": "40 min",
+    "50 min": "50 min",
+    "60 min": "60 min"
 }
