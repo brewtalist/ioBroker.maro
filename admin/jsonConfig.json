@@ -15,7 +15,8 @@
                     "xs": 12,
                     "sm": 12,
                     "md": 6,
-                    "lg": 4
+                    "lg": 4,
+                    "xl": 4
                 },
                 "token": {
                     "type": "password",
@@ -28,13 +29,18 @@
                     "xs": 12,
                     "sm": 12,
                     "md": 6,
-                    "lg": 4
+                    "lg": 4,
+                    "xl": 4
                 },
                 "_hintToken": {
                     "type": "staticText",
                     "text": "txtTokenWhere",
                     "newLine": true,
-                    "xs": 12
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
                 },
                 "_testConnection": {
                     "type": "sendTo",
@@ -48,13 +54,18 @@
                     "xs": 12,
                     "sm": 12,
                     "md": 6,
-                    "lg": 4
+                    "lg": 4,
+                    "xl": 4
                 },
                 "_hintSwitchOn": {
                     "type": "staticText",
                     "text": "txtSwitchOn",
                     "newLine": true,
-                    "xs": 12
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
                 }
             }
         },
@@ -71,7 +82,8 @@
                     "xs": 12,
                     "sm": 12,
                     "md": 12,
-                    "lg": 10
+                    "lg": 10,
+                    "xl": 10
                 },
                 "_hintCustom": {
                     "type": "staticText",
@@ -82,7 +94,11 @@
                         "fontWeight": "bold"
                     },
                     "newLine": true,
-                    "xs": 12
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
                 },
                 "certCustomSince": {
                     "type": "text",
@@ -93,7 +109,8 @@
                     "xs": 12,
                     "sm": 6,
                     "md": 4,
-                    "lg": 3
+                    "lg": 3,
+                    "xl": 3
                 },
                 "_resetCertificate": {
                     "type": "sendTo",
@@ -105,7 +122,8 @@
                     "xs": 12,
                     "sm": 6,
                     "md": 4,
-                    "lg": 3
+                    "lg": 3,
+                    "xl": 3
                 },
                 "_divider1": {
                     "type": "divider",
@@ -124,13 +142,18 @@
                     "xs": 12,
                     "sm": 12,
                     "md": 6,
-                    "lg": 4
+                    "lg": 4,
+                    "xl": 4
                 },
                 "_hintFetch": {
                     "type": "staticText",
                     "text": "txtFetch",
                     "newLine": true,
-                    "xs": 12
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
                 },
                 "_certInfo": {
                     "type": "text",
@@ -143,7 +166,8 @@
                     "xs": 12,
                     "sm": 12,
                     "md": 12,
-                    "lg": 10
+                    "lg": 10,
+                    "xl": 10
                 },
                 "_certIsStandard": {
                     "type": "staticText",
@@ -154,7 +178,11 @@
                         "fontWeight": "bold"
                     },
                     "newLine": true,
-                    "xs": 12
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
                 },
                 "_certNotStandard": {
                     "type": "staticText",
@@ -165,7 +193,11 @@
                         "fontWeight": "bold"
                     },
                     "newLine": true,
-                    "xs": 12
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
                 },
                 "_certConfirm": {
                     "type": "checkbox",
@@ -173,6 +205,10 @@
                     "hidden": "!data._certFp",
                     "newLine": true,
                     "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12,
                     "disabled": "!!data._certIsDefault"
                 },
                 "_adoptCertificate": {
@@ -188,7 +224,8 @@
                     "xs": 12,
                     "sm": 12,
                     "md": 6,
-                    "lg": 4
+                    "lg": 4,
+                    "xl": 4
                 }
             }
         },
@@ -207,7 +244,8 @@
                     "xs": 12,
                     "sm": 6,
                     "md": 4,
-                    "lg": 3
+                    "lg": 3,
+                    "xl": 3
                 },
                 "pollAwakeSec": {
                     "type": "number",
@@ -221,7 +259,8 @@
                     "xs": 12,
                     "sm": 6,
                     "md": 4,
-                    "lg": 3
+                    "lg": 3,
+                    "xl": 3
                 },
                 "pollSleepSec": {
                     "type": "number",
@@ -235,7 +274,8 @@
                     "xs": 12,
                     "sm": 6,
                     "md": 4,
-                    "lg": 3
+                    "lg": 3,
+                    "xl": 3
                 },
                 "pollFaultSec": {
                     "type": "number",
@@ -249,7 +289,8 @@
                     "xs": 12,
                     "sm": 6,
                     "md": 4,
-                    "lg": 3
+                    "lg": 3,
+                    "xl": 3
                 },
                 "minBrewSec": {
                     "type": "number",
@@ -263,13 +304,18 @@
                     "xs": 12,
                     "sm": 6,
                     "md": 4,
-                    "lg": 3
+                    "lg": 3,
+                    "xl": 3
                 },
                 "_hintAwake": {
                     "type": "staticText",
                     "text": "txtPollHint",
                     "newLine": true,
-                    "xs": 12
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
                 }
             }
         },
@@ -281,19 +327,31 @@
                     "type": "checkbox",
                     "label": "lblScheduleEnabled",
                     "help": "hlpScheduleEnabled",
-                    "xs": 12
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
                 },
                 "_hintIntended": {
                     "type": "staticText",
                     "text": "txtScheduleIntended",
                     "newLine": true,
-                    "xs": 12
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
                 },
                 "_hintSchedule": {
                     "type": "staticText",
                     "text": "txtScheduleInfo",
                     "newLine": true,
-                    "xs": 12
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
                 },
                 "_hintKnownIssue": {
                     "type": "staticText",
@@ -303,12 +361,20 @@
                         "fontWeight": "bold"
                     },
                     "newLine": true,
-                    "xs": 12
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
                 },
                 "schedule": {
                     "type": "table",
                     "newLine": true,
                     "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12,
                     "noDelete": false,
                     "showSecondAddAt": 5,
                     "items": [
@@ -446,7 +512,11 @@
                     "type": "staticText",
                     "text": "txtScheduleLock",
                     "newLine": true,
-                    "xs": 12
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
                 }
             }
         }

@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "maro-community",
-        "version": "0.2.4",
+        "version": "0.2.5",
         "news": {
+            "0.2.5": {
+                "en": "Settings dialog adapts better to small and large screens; requires Admin 7.6.20 or newer",
+                "de": "Einstellungsdialog passt sich besser an kleine und große Bildschirme an; erfordert Admin 7.6.20 oder neuer",
+                "ru": "Диалог настроек лучше адаптируется к маленьким и большим экранам; требуется Admin 7.6.20 или новее",
+                "pt": "A caixa de diálogo de configurações se adapta melhor a telas pequenas e grandes; requer Admin 7.6.20 ou mais recente",
+                "nl": "Instellingendialoog past zich beter aan kleine en grote schermen aan; vereist Admin 7.6.20 of nieuwer",
+                "fr": "La boîte de dialogue des paramètres s'adapte mieux aux petits et grands écrans ; nécessite Admin 7.6.20 ou plus récent",
+                "it": "La finestra delle impostazioni si adatta meglio a schermi piccoli e grandi; richiede Admin 7.6.20 o successivo",
+                "es": "El diálogo de configuración se adapta mejor a pantallas pequeñas y grandes; requiere Admin 7.6.20 o posterior",
+                "pl": "Okno ustawień lepiej dopasowuje się do małych i dużych ekranów; wymaga Admin 7.6.20 lub nowszego",
+                "uk": "Діалог налаштувань краще адаптується до малих і великих екранів; потрібен Admin 7.6.20 або новіший",
+                "zh-cn": "设置对话框能更好地适应小屏幕和大屏幕；需要 Admin 7.6.20 或更高版本"
+            },
             "0.2.4": {
                 "en": "Admin texts translated into all languages; requires Admin 7.6.17 or newer; timers are cleared reliably when the adapter stops",
                 "de": "Admin-Texte in alle Sprachen übersetzt; erfordert Admin 7.6.17 oder neuer; Timer werden beim Stoppen des Adapters zuverlässig beendet",
@@ -91,7 +104,7 @@
         ],
         "globalDependencies": [
             {
-                "admin": ">=7.6.17"
+                "admin": ">=7.6.20"
             }
         ],
         "messagebox": true
