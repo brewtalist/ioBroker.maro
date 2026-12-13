@@ -57,5 +57,11 @@
     "optSat": "Sabato",
     "optSun": "Domenica",
     "txtScheduleIntended": "Uso previsto degli orari: attiva la modalità di risparmio energetico sulla tua MARO e lascia la macchina sempre accesa. Così spegne da sola il riscaldamento quando non viene usata, e gli orari fanno in modo che sia preriscaldata agli orari da te scelti.",
-    "txtScheduleKnownIssue": "Problema noto: in standby la MARO a volte non è raggiungibile in rete. Con il firmware 2.2.0 è stato osservato circa ogni ora per 20-30 minuti, anche senza l'adattatore. L'adattatore non ha alcuna influenza su questo. Se un orario di risveglio cade in una di queste fasi, non può essere eseguito."
+    "txtScheduleKnownIssue": "Problema noto: in standby la MARO a volte non è raggiungibile in rete. Con il firmware 2.2.0 è stato osservato circa ogni ora per 20-30 minuti, anche senza l'adattatore. L'adattatore non ha alcuna influenza su questo. Se un orario di risveglio cade in una di queste fasi, non può essere eseguito.",
+    "10 min": "10 min",
+    "20 min": "20 min",
+    "30 min": "30 min",
+    "40 min": "40 min",
+    "50 min": "50 min",
+    "60 min": "60 min"
 }

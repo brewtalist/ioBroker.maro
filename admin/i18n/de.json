@@ -57,5 +57,11 @@
     "optSat": "Samstag",
     "optSun": "Sonntag",
     "txtScheduleIntended": "So sind Weckzeiten gedacht: Aktiviere an der MARO den Energiesparmodus und lass die Maschine dauerhaft eingeschaltet. Sie schaltet dann die Heizung von selbst ab, wenn sie nicht benutzt wird, und die Weckzeiten sorgen dafür, dass sie zu deinen Zeiten vorgeheizt ist.",
-    "txtScheduleKnownIssue": "Bekanntes Problem: Im Standby ist die MARO zeitweise nicht über das Netzwerk erreichbar. Mit Firmware 2.2.0 wurde das etwa stündlich für 20 bis 30 Minuten beobachtet, auch ganz ohne Adapter. Darauf hat der Adapter keinen Einfluss. Fällt eine Weckzeit in eine solche Phase, kann sie nicht ausgeführt werden."
+    "txtScheduleKnownIssue": "Bekanntes Problem: Im Standby ist die MARO zeitweise nicht über das Netzwerk erreichbar. Mit Firmware 2.2.0 wurde das etwa stündlich für 20 bis 30 Minuten beobachtet, auch ganz ohne Adapter. Darauf hat der Adapter keinen Einfluss. Fällt eine Weckzeit in eine solche Phase, kann sie nicht ausgeführt werden.",
+    "10 min": "10 Min.",
+    "20 min": "20 Min.",
+    "30 min": "30 Min.",
+    "40 min": "40 Min.",
+    "50 min": "50 Min.",
+    "60 min": "60 Min."
 }

@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "maro-community",
-        "version": "0.2.5",
+        "version": "0.2.6",
         "news": {
+            "0.2.6": {
+                "en": "Releases are published automatically from GitHub with npm provenance (trusted publishing); no functional changes",
+                "de": "Versionen werden automatisch aus GitHub mit npm-Provenance veröffentlicht (Trusted Publishing); keine funktionalen Änderungen",
+                "ru": "Версии публикуются автоматически из GitHub с npm provenance (trusted publishing); без функциональных изменений",
+                "pt": "As versões são publicadas automaticamente a partir do GitHub com npm provenance (trusted publishing); sem alterações funcionais",
+                "nl": "Versies worden automatisch vanuit GitHub gepubliceerd met npm-provenance (trusted publishing); geen functionele wijzigingen",
+                "fr": "Les versions sont publiées automatiquement depuis GitHub avec la provenance npm (trusted publishing) ; aucune modification fonctionnelle",
+                "it": "Le versioni vengono pubblicate automaticamente da GitHub con npm provenance (trusted publishing); nessuna modifica funzionale",
+                "es": "Las versiones se publican automáticamente desde GitHub con npm provenance (trusted publishing); sin cambios funcionales",
+                "pl": "Wersje są publikowane automatycznie z GitHub z npm provenance (trusted publishing); bez zmian funkcjonalnych",
+                "uk": "Версії публікуються автоматично з GitHub з npm provenance (trusted publishing); без функціональних змін",
+                "zh-cn": "版本通过 npm 来源证明（可信发布）从 GitHub 自动发布；无功能变更"
+            },
             "0.2.5": {
                 "en": "Settings dialog adapts better to small and large screens; requires Admin 7.6.20 or newer",
                 "de": "Einstellungsdialog passt sich besser an kleine und große Bildschirme an; erfordert Admin 7.6.20 oder neuer",

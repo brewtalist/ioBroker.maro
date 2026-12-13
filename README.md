@@ -196,6 +196,9 @@ integrations, whose work helped a lot:
     ### **WORK IN PROGRESS**
 -->
 
+### 0.2.6 (2026-12-13)
+* (brewtalist) releases are published automatically from GitHub with npm provenance (trusted publishing); no functional changes
+
 ### 0.2.5 (2026-12-13)
 * (brewtalist) settings dialog: size settings for all screen widths, so the layout adapts better to small and large screens
 * (brewtalist) Admin 7.6.20 or newer is required

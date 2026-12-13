@@ -57,5 +57,11 @@
     "optSat": "Zaterdag",
     "optSun": "Zondag",
     "txtScheduleIntended": "Zo is het schema bedoeld: activeer de energiebesparende modus op je MARO en laat de machine permanent ingeschakeld. Ze schakelt dan zelf de verwarming uit als ze niet wordt gebruikt, en het schema zorgt ervoor dat ze op jouw tijden is voorverwarmd.",
-    "txtScheduleKnownIssue": "Bekend probleem: in stand-by is de MARO soms niet bereikbaar via het netwerk. Met firmware 2.2.0 werd dit ongeveer elk uur gedurende 20 tot 30 minuten waargenomen, ook zonder de adapter. De adapter heeft hier geen invloed op. Valt een wektijd in zo'n fase, dan kan die niet worden uitgevoerd."
+    "txtScheduleKnownIssue": "Bekend probleem: in stand-by is de MARO soms niet bereikbaar via het netwerk. Met firmware 2.2.0 werd dit ongeveer elk uur gedurende 20 tot 30 minuten waargenomen, ook zonder de adapter. De adapter heeft hier geen invloed op. Valt een wektijd in zo'n fase, dan kan die niet worden uitgevoerd.",
+    "10 min": "10 min",
+    "20 min": "20 min",
+    "30 min": "30 min",
+    "40 min": "40 min",
+    "50 min": "50 min",
+    "60 min": "60 min"
 }

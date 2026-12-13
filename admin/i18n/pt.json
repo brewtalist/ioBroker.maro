@@ -57,5 +57,11 @@
     "optSat": "Sábado",
     "optSun": "Domingo",
     "txtScheduleIntended": "Uso previsto do horário: ative o modo de economia de energia na sua MARO e deixe a máquina sempre ligada. Assim ela desliga o aquecimento sozinha quando não está em uso, e o horário garante que esteja pré-aquecida nos horários definidos por você.",
-    "txtScheduleKnownIssue": "Problema conhecido: em repouso, a MARO às vezes não fica acessível pela rede. Com o firmware 2.2.0, isso foi observado aproximadamente a cada hora por 20 a 30 minutos, mesmo sem o adaptador. O adaptador não tem influência sobre isso. Se um horário de ativação cair em uma dessas fases, ele não pode ser executado."
+    "txtScheduleKnownIssue": "Problema conhecido: em repouso, a MARO às vezes não fica acessível pela rede. Com o firmware 2.2.0, isso foi observado aproximadamente a cada hora por 20 a 30 minutos, mesmo sem o adaptador. O adaptador não tem influência sobre isso. Se um horário de ativação cair em uma dessas fases, ele não pode ser executado.",
+    "10 min": "10 min",
+    "20 min": "20 min",
+    "30 min": "30 min",
+    "40 min": "40 min",
+    "50 min": "50 min",
+    "60 min": "60 min"
 }
