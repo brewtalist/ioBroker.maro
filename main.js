@@ -95,14 +95,14 @@ function clamp(val, lim) {
     return Math.min(lim.max, Math.max(lim.min, n));
 }
 
-class MaroCommunity extends utils.Adapter {
+class Maro extends utils.Adapter {
     /**
      * @param {Partial<utils.AdapterOptions>} [options] - Adapter options
      */
     constructor(options) {
         super({
             ...options,
-            name: 'maro-community',
+            name: 'maro',
         });
 
         /** Timers of the adapter: js-controller clears them when the adapter stops */
@@ -908,7 +908,7 @@ class MaroCommunity extends utils.Adapter {
                     /** @type {unknown} */ (this)
                 ).registerNotification;
             if (typeof register === 'function') {
-                await register.call(this, 'maro-community', 'certificateMismatch', message);
+                await register.call(this, 'maro', 'certificateMismatch', message);
             }
         } catch (e) {
             this.log.debug(`Could not register notification: ${e.message}`);
@@ -1393,8 +1393,8 @@ if (require.main !== module) {
     /**
      * @param {Partial<utils.AdapterOptions>} [options] - Adapter options
      */
-    module.exports = options => new MaroCommunity(options);
+    module.exports = options => new Maro(options);
 } else {
     // otherwise start the instance directly
-    new MaroCommunity();
+    new Maro();
 }

@@ -1,73 +1,34 @@
 {
     "common": {
-        "name": "maro-community",
-        "version": "0.2.6",
+        "name": "maro",
+        "version": "0.3.0",
         "news": {
-            "0.2.6": {
-                "en": "Releases are published automatically from GitHub with npm provenance (trusted publishing); no functional changes",
-                "de": "Versionen werden automatisch aus GitHub mit npm-Provenance veröffentlicht (Trusted Publishing); keine funktionalen Änderungen",
-                "ru": "Версии публикуются автоматически из GitHub с npm provenance (trusted publishing); без функциональных изменений",
-                "pt": "As versões são publicadas automaticamente a partir do GitHub com npm provenance (trusted publishing); sem alterações funcionais",
-                "nl": "Versies worden automatisch vanuit GitHub gepubliceerd met npm-provenance (trusted publishing); geen functionele wijzigingen",
-                "fr": "Les versions sont publiées automatiquement depuis GitHub avec la provenance npm (trusted publishing) ; aucune modification fonctionnelle",
-                "it": "Le versioni vengono pubblicate automaticamente da GitHub con npm provenance (trusted publishing); nessuna modifica funzionale",
-                "es": "Las versiones se publican automáticamente desde GitHub con npm provenance (trusted publishing); sin cambios funcionales",
-                "pl": "Wersje są publikowane automatycznie z GitHub z npm provenance (trusted publishing); bez zmian funkcjonalnych",
-                "uk": "Версії публікуються автоматично з GitHub з npm provenance (trusted publishing); без функціональних змін",
-                "zh-cn": "版本通过 npm 来源证明（可信发布）从 GitHub 自动发布；无功能变更"
-            },
-            "0.2.5": {
-                "en": "Settings dialog adapts better to small and large screens; requires Admin 7.6.20 or newer",
-                "de": "Einstellungsdialog passt sich besser an kleine und große Bildschirme an; erfordert Admin 7.6.20 oder neuer",
-                "ru": "Диалог настроек лучше адаптируется к маленьким и большим экранам; требуется Admin 7.6.20 или новее",
-                "pt": "A caixa de diálogo de configurações se adapta melhor a telas pequenas e grandes; requer Admin 7.6.20 ou mais recente",
-                "nl": "Instellingendialoog past zich beter aan kleine en grote schermen aan; vereist Admin 7.6.20 of nieuwer",
-                "fr": "La boîte de dialogue des paramètres s'adapte mieux aux petits et grands écrans ; nécessite Admin 7.6.20 ou plus récent",
-                "it": "La finestra delle impostazioni si adatta meglio a schermi piccoli e grandi; richiede Admin 7.6.20 o successivo",
-                "es": "El diálogo de configuración se adapta mejor a pantallas pequeñas y grandes; requiere Admin 7.6.20 o posterior",
-                "pl": "Okno ustawień lepiej dopasowuje się do małych i dużych ekranów; wymaga Admin 7.6.20 lub nowszego",
-                "uk": "Діалог налаштувань краще адаптується до малих і великих екранів; потрібен Admin 7.6.20 або новіший",
-                "zh-cn": "设置对话框能更好地适应小屏幕和大屏幕；需要 Admin 7.6.20 或更高版本"
-            },
-            "0.2.4": {
-                "en": "Admin texts translated into all languages; requires Admin 7.6.17 or newer; timers are cleared reliably when the adapter stops",
-                "de": "Admin-Texte in alle Sprachen übersetzt; erfordert Admin 7.6.17 oder neuer; Timer werden beim Stoppen des Adapters zuverlässig beendet",
-                "ru": "Тексты админки переведены на все языки; требуется Admin 7.6.17 или новее; таймеры надёжно останавливаются при остановке адаптера",
-                "pt": "Textos do Admin traduzidos para todos os idiomas; requer Admin 7.6.17 ou mais recente; os temporizadores são encerrados de forma confiável quando o adaptador para",
-                "nl": "Admin-teksten vertaald in alle talen; vereist Admin 7.6.17 of nieuwer; timers worden betrouwbaar beëindigd wanneer de adapter stopt",
-                "fr": "Textes de l'Admin traduits dans toutes les langues ; nécessite Admin 7.6.17 ou plus récent ; les minuteries sont arrêtées de manière fiable à l'arrêt de l'adaptateur",
-                "it": "Testi dell'Admin tradotti in tutte le lingue; richiede Admin 7.6.17 o successivo; i timer vengono terminati in modo affidabile all'arresto dell'adattatore",
-                "es": "Textos del Admin traducidos a todos los idiomas; requiere Admin 7.6.17 o posterior; los temporizadores se detienen de forma fiable al parar el adaptador",
-                "pl": "Teksty panelu Admin przetłumaczone na wszystkie języki; wymaga Admin 7.6.17 lub nowszego; timery są niezawodnie zatrzymywane przy zatrzymaniu adaptera",
-                "uk": "Тексти адмінки перекладено всіма мовами; потрібен Admin 7.6.17 або новіший; таймери надійно зупиняються під час зупинки адаптера",
-                "zh-cn": "Admin 文本已翻译为所有语言；需要 Admin 7.6.17 或更高版本；适配器停止时可靠地清除计时器"
-            },
-            "0.2.3": {
-                "en": "Initial release",
-                "de": "Erste Veröffentlichung",
-                "ru": "Первый выпуск",
-                "pt": "Primeira versão",
-                "nl": "Eerste uitgave",
-                "fr": "Première version",
-                "it": "Prima versione",
-                "es": "Primera versión",
-                "pl": "Pierwsze wydanie",
-                "uk": "Перший випуск",
-                "zh-cn": "首次发布"
+            "0.3.0": {
+                "en": "Adapter renamed from maro-community to maro (npm package iobroker.maro). Existing installations: install maro, enter the settings again, then remove maro-community.",
+                "de": "Adapter von maro-community in maro umbenannt (npm-Paket iobroker.maro). Bestehende Installationen: maro installieren, Einstellungen neu eintragen, danach maro-community entfernen.",
+                "ru": "Адаптер переименован из maro-community в maro (npm-пакет iobroker.maro). Существующие установки: установите maro, заново введите настройки, затем удалите maro-community.",
+                "pt": "Adaptador renomeado de maro-community para maro (pacote npm iobroker.maro). Instalações existentes: instale o maro, insira as configurações novamente e depois remova o maro-community.",
+                "nl": "Adapter hernoemd van maro-community naar maro (npm-pakket iobroker.maro). Bestaande installaties: installeer maro, voer de instellingen opnieuw in en verwijder daarna maro-community.",
+                "fr": "Adaptateur renommé de maro-community en maro (paquet npm iobroker.maro). Installations existantes : installez maro, saisissez à nouveau les paramètres, puis supprimez maro-community.",
+                "it": "Adattatore rinominato da maro-community a maro (pacchetto npm iobroker.maro). Installazioni esistenti: installare maro, reinserire le impostazioni e poi rimuovere maro-community.",
+                "es": "Adaptador renombrado de maro-community a maro (paquete npm iobroker.maro). Instalaciones existentes: instale maro, vuelva a introducir la configuración y después elimine maro-community.",
+                "pl": "Adapter przemianowany z maro-community na maro (pakiet npm iobroker.maro). Istniejące instalacje: zainstaluj maro, wprowadź ponownie ustawienia, a następnie usuń maro-community.",
+                "uk": "Адаптер перейменовано з maro-community на maro (npm-пакет iobroker.maro). Наявні встановлення: встановіть maro, знову введіть налаштування, потім видаліть maro-community.",
+                "zh-cn": "适配器已从 maro-community 重命名为 maro（npm 包 iobroker.maro）。现有安装：安装 maro，重新输入设置，然后删除 maro-community。"
             }
         },
         "titleLang": {
-            "en": "MARO Model 1 (Community)",
-            "de": "MARO Model 1 (Community)",
-            "ru": "MARO Model 1 (Community)",
-            "pt": "MARO Model 1 (Community)",
-            "nl": "MARO Model 1 (Community)",
-            "fr": "MARO Model 1 (Community)",
-            "it": "MARO Model 1 (Community)",
-            "es": "MARO Model 1 (Community)",
-            "pl": "MARO Model 1 (Community)",
-            "uk": "MARO Model 1 (Community)",
-            "zh-cn": "MARO Model 1 (Community)"
+            "en": "MARO Model 1",
+            "de": "MARO Model 1",
+            "ru": "MARO Model 1",
+            "pt": "MARO Model 1",
+            "nl": "MARO Model 1",
+            "fr": "MARO Model 1",
+            "it": "MARO Model 1",
+            "es": "MARO Model 1",
+            "pl": "MARO Model 1",
+            "uk": "MARO Model 1",
+            "zh-cn": "MARO Model 1"
         },
         "desc": {
             "en": "Unofficial adapter for MARO Model 1 espresso machines via the local API",
@@ -96,10 +57,10 @@
             "license": "MIT"
         },
         "platform": "Javascript/Node.js",
-        "icon": "maro-community.png",
+        "icon": "maro.png",
         "enabled": true,
-        "extIcon": "https://raw.githubusercontent.com/brewtalist/ioBroker.maro-community/main/admin/maro-community.png",
-        "readme": "https://github.com/brewtalist/ioBroker.maro-community/blob/main/README.md",
+        "extIcon": "https://raw.githubusercontent.com/brewtalist/ioBroker.maro/main/admin/maro.png",
+        "readme": "https://github.com/brewtalist/ioBroker.maro/blob/main/README.md",
         "loglevel": "info",
         "tier": 3,
         "mode": "daemon",
@@ -144,7 +105,7 @@
     ],
     "notifications": [
         {
-            "scope": "maro-community",
+            "scope": "maro",
             "name": {
                 "en": "MARO Model 1",
                 "de": "MARO Model 1",

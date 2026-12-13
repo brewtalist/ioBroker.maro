@@ -7,7 +7,7 @@ const { MaroSimulator, makeCertificate } = require('./lib/maroSimulator');
 const { DEFAULT_FINGERPRINT } = require('../lib/constants');
 
 const TOKEN = 'INTEGRATION-TOKEN';
-const NS = 'maro-community.0';
+const NS = 'maro.0';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -67,7 +67,7 @@ tests.integration(path.join(__dirname, '..'), {
             it('starts, reports "unconfigured" and stays yellow', async function () {
                 this.timeout(60000);
                 const harness = getHarness();
-                await harness.changeAdapterConfig('maro-community', { native: { host: '', token: '' } });
+                await harness.changeAdapterConfig('maro', { native: { host: '', token: '' } });
                 await harness.startAdapterAndWait();
                 await waitFor(
                     async () => (await harness.states.getStateAsync(`${NS}.status.state`))?.val === 'unconfigured',
@@ -89,7 +89,7 @@ tests.integration(path.join(__dirname, '..'), {
                 this.timeout(90000);
                 sim.reset();
                 harness = getHarness();
-                await harness.changeAdapterConfig('maro-community', {
+                await harness.changeAdapterConfig('maro', {
                     common: { loglevel: 'debug' },
                     native: baseNative(),
                 });
@@ -111,7 +111,7 @@ tests.integration(path.join(__dirname, '..'), {
                 });
                 expect(JSON.parse((await st('profile.list')).val)).to.have.length(2);
                 // token stored encrypted
-                const inst = await harness.objects.getObjectAsync('system.adapter.maro-community.0');
+                const inst = await harness.objects.getObjectAsync('system.adapter.maro.0');
                 expect(inst.native.token).to.not.equal(TOKEN);
             });
 
@@ -370,7 +370,7 @@ tests.integration(path.join(__dirname, '..'), {
                 this.timeout(60000);
                 sim.reset();
                 const harness = getHarness();
-                await harness.changeAdapterConfig('maro-community', {
+                await harness.changeAdapterConfig('maro', {
                     native: { ...baseNative(), certFingerprint: other.fingerprint },
                 });
                 await harness.startAdapterAndWait();
@@ -391,7 +391,7 @@ tests.integration(path.join(__dirname, '..'), {
                 sim.reset();
                 sim.status = 'brewing';
                 const harness = getHarness();
-                await harness.changeAdapterConfig('maro-community', { native: baseNative() });
+                await harness.changeAdapterConfig('maro', { native: baseNative() });
                 await harness.startAdapterAndWait(true);
                 const st = async id => (await harness.states.getStateAsync(`${NS}.${id}`)) || {};
                 await waitFor(async () => (await st('brew.running')).val === true, 10000, 'brew running');
@@ -422,7 +422,7 @@ tests.integration(path.join(__dirname, '..'), {
                 sim.status = 'sleeping';
                 start = nextMinute();
                 harness = getHarness();
-                await harness.changeAdapterConfig('maro-community', {
+                await harness.changeAdapterConfig('maro', {
                     native: {
                         ...baseNative(),
                         scheduleEnabled: true,
@@ -502,7 +502,7 @@ tests.integration(path.join(__dirname, '..'), {
                 sim.status = 'sleeping';
                 const start = nextMinute();
                 const harness = getHarness();
-                await harness.changeAdapterConfig('maro-community', {
+                await harness.changeAdapterConfig('maro', {
                     native: {
                         ...baseNative(),
                         scheduleEnabled: true,
@@ -528,7 +528,7 @@ tests.integration(path.join(__dirname, '..'), {
             it('goes offline without warnings', async function () {
                 this.timeout(60000);
                 const harness = getHarness();
-                await harness.changeAdapterConfig('maro-community', { native: { ...baseNative(), port: 1 } });
+                await harness.changeAdapterConfig('maro', { native: { ...baseNative(), port: 1 } });
                 await harness.startAdapterAndWait();
                 await waitFor(
                     async () => (await harness.states.getStateAsync(`${NS}.status.state`))?.val === 'offline',
