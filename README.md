@@ -1,14 +1,14 @@
-![Logo](admin/maro-community.png)
-# ioBroker.maro-community
+![Logo](admin/maro.png)
+# ioBroker.maro
 
-[![NPM version](https://img.shields.io/npm/v/iobroker.maro-community.svg)](https://www.npmjs.com/package/iobroker.maro-community)
-[![Downloads](https://img.shields.io/npm/dm/iobroker.maro-community.svg)](https://www.npmjs.com/package/iobroker.maro-community)
-![Number of Installations](https://iobroker.live/badges/maro-community-installed.svg)
-![Current version in stable repository](https://iobroker.live/badges/maro-community-stable.svg)
+[![NPM version](https://img.shields.io/npm/v/iobroker.maro.svg)](https://www.npmjs.com/package/iobroker.maro)
+[![Downloads](https://img.shields.io/npm/dm/iobroker.maro.svg)](https://www.npmjs.com/package/iobroker.maro)
+![Number of Installations](https://iobroker.live/badges/maro-installed.svg)
+![Current version in stable repository](https://iobroker.live/badges/maro-stable.svg)
 
-**Tests:** ![Test and Release](https://github.com/brewtalist/ioBroker.maro-community/workflows/Test%20and%20Release/badge.svg)
+**Tests:** ![Test and Release](https://github.com/brewtalist/ioBroker.maro/workflows/Test%20and%20Release/badge.svg)
 
-## MARO Model 1 adapter for ioBroker (community)
+## MARO Model 1 adapter for ioBroker
 
 > This is my very first ioBroker adapter. Feedback and bug reports are very welcome.
 
@@ -195,6 +195,9 @@ integrations, whose work helped a lot:
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+
+### 0.3.0 (2026-12-13)
+* (brewtalist) adapter renamed from maro-community to maro, new npm package iobroker.maro. Existing installations: install maro, enter the settings again, then remove maro-community. Versions up to 0.2.6 were published as iobroker.maro-community.
 
 ### 0.2.6 (2026-12-13)
 * (brewtalist) releases are published automatically from GitHub with npm provenance (trusted publishing); no functional changes

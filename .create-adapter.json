@@ -1,8 +1,8 @@
 {
     "cli": true,
     "target": "directory",
-    "adapterName": "maro-community",
-    "title": "MARO Model 1 (Community)",
+    "adapterName": "maro",
+    "title": "MARO Model 1",
     "description": "Unofficial adapter for MARO Model 1 espresso machines via the local API",
     "keywords": [
         "maro",
