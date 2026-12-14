@@ -196,6 +196,9 @@ integrations, whose work helped a lot:
     ### **WORK IN PROGRESS**
 -->
 
+### 0.3.2 (2026-12-14)
+* (brewtalist) messages of the settings dialog (connection test, certificate) are shown in all languages of ioBroker
+
 ### 0.3.1 (2026-12-13)
 * (brewtalist) releases are published automatically from GitHub with npm provenance (trusted publishing)
 * (brewtalist) older changelog entries moved to CHANGELOG_OLD.md

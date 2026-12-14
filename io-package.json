@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "maro",
-        "version": "0.3.1",
+        "version": "0.3.2",
         "news": {
+            "0.3.2": {
+                "en": "Messages of the settings dialog (connection test, certificate) are shown in all languages of ioBroker",
+                "de": "Meldungen des Einstellungsdialogs (Verbindungstest, Zertifikat) werden in allen Sprachen von ioBroker angezeigt",
+                "ru": "Сообщения диалога настроек (проверка подключения, сертификат) отображаются на всех языках ioBroker",
+                "pt": "As mensagens da caixa de diálogo de configurações (teste de conexão, certificado) são exibidas em todos os idiomas do ioBroker",
+                "nl": "Meldingen van het instellingenvenster (verbindingstest, certificaat) worden in alle talen van ioBroker getoond",
+                "fr": "Les messages de la boîte de dialogue des paramètres (test de connexion, certificat) sont affichés dans toutes les langues d'ioBroker",
+                "it": "I messaggi della finestra delle impostazioni (test di connessione, certificato) vengono mostrati in tutte le lingue di ioBroker",
+                "es": "Los mensajes del cuadro de diálogo de configuración (prueba de conexión, certificado) se muestran en todos los idiomas de ioBroker",
+                "pl": "Komunikaty okna ustawień (test połączenia, certyfikat) są wyświetlane we wszystkich językach ioBroker",
+                "uk": "Повідомлення діалогу налаштувань (перевірка підключення, сертифікат) відображаються всіма мовами ioBroker",
+                "zh-cn": "设置对话框的消息（连接测试、证书）以 ioBroker 的所有语言显示"
+            },
             "0.3.1": {
                 "en": "Releases are published automatically from GitHub with npm provenance; older changelog entries moved to CHANGELOG_OLD.md; no functional changes",
                 "de": "Versionen werden automatisch aus GitHub mit npm-Provenance veröffentlicht; ältere Changelog-Einträge nach CHANGELOG_OLD.md verschoben; keine funktionalen Änderungen",
