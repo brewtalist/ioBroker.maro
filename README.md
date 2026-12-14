@@ -198,6 +198,7 @@ integrations, whose work helped a lot:
 
 ### 0.3.3 (2026-12-14)
 * (brewtalist) names of all channels and states translated into all languages of ioBroker
+* (brewtalist) tab bar of the settings dialog readable on small screens
 
 ### 0.3.2 (2026-12-14)
 * (brewtalist) messages of the settings dialog (connection test, certificate) are shown in all languages of ioBroker

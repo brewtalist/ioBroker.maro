@@ -3,8 +3,9 @@ updates:
   - package-ecosystem: npm
     directory: "/"
     schedule:
-      interval: monthly
-      time: "00:05"
+      # Once a month at a random time (spreads the load, suggestion S8906 of the repository checker)
+      interval: cron
+      cronjob: "23 4 9 * *"
       timezone: Europe/Berlin
     # Wait 7 days after a release before proposing it (supply chain risk)
     cooldown:
@@ -24,8 +25,8 @@ updates:
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
-      interval: monthly
-      time: "00:05"
+      interval: cron
+      cronjob: "47 4 9 * *"
       timezone: Europe/Berlin
     cooldown:
       default-days: 7

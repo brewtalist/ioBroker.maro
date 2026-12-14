@@ -4,17 +4,17 @@
         "version": "0.3.3",
         "news": {
             "0.3.3": {
-                "en": "Names of all channels and states translated into all languages of ioBroker",
-                "de": "Namen aller Kanäle und Datenpunkte in alle Sprachen von ioBroker übersetzt",
-                "ru": "Названия всех каналов и состояний переведены на все языки ioBroker",
-                "pt": "Nomes de todos os canais e estados traduzidos para todos os idiomas do ioBroker",
-                "nl": "Namen van alle kanalen en states vertaald in alle talen van ioBroker",
-                "fr": "Noms de tous les canaux et états traduits dans toutes les langues d'ioBroker",
-                "it": "Nomi di tutti i canali e stati tradotti in tutte le lingue di ioBroker",
-                "es": "Nombres de todos los canales y estados traducidos a todos los idiomas de ioBroker",
-                "pl": "Nazwy wszystkich kanałów i stanów przetłumaczone na wszystkie języki ioBroker",
-                "uk": "Назви всіх каналів і станів перекладено всіма мовами ioBroker",
-                "zh-cn": "所有通道和状态的名称已翻译为 ioBroker 的所有语言"
+                "en": "Names of all channels and states translated into all languages of ioBroker; tab bar of the settings dialog readable on small screens",
+                "de": "Namen aller Kanäle und Datenpunkte in alle Sprachen von ioBroker übersetzt; Reiterleiste des Einstellungsdialogs auf kleinen Bildschirmen lesbar",
+                "ru": "Названия всех каналов и состояний переведены на все языки ioBroker; панель вкладок диалога настроек читается на маленьких экранах",
+                "pt": "Nomes de todos os canais e estados traduzidos para todos os idiomas do ioBroker; barra de abas da caixa de diálogo de configurações legível em telas pequenas",
+                "nl": "Namen van alle kanalen en states vertaald in alle talen van ioBroker; tabbalk van het instellingenvenster leesbaar op kleine schermen",
+                "fr": "Noms de tous les canaux et états traduits dans toutes les langues d'ioBroker; barre d'onglets de la boîte de dialogue des paramètres lisible sur les petits écrans",
+                "it": "Nomi di tutti i canali e stati tradotti in tutte le lingue di ioBroker; barra delle schede della finestra delle impostazioni leggibile su schermi piccoli",
+                "es": "Nombres de todos los canales y estados traducidos a todos los idiomas de ioBroker; barra de pestañas del cuadro de diálogo de configuración legible en pantallas pequeñas",
+                "pl": "Nazwy wszystkich kanałów i stanów przetłumaczone na wszystkie języki ioBroker; pasek kart okna ustawień czytelny na małych ekranach",
+                "uk": "Назви всіх каналів і станів перекладено всіма мовами ioBroker; панель вкладок діалогу налаштувань читабельна на малих екранах",
+                "zh-cn": "所有通道和状态的名称已翻译为 ioBroker 的所有语言; 设置对话框的选项卡栏在小屏幕上可读"
             },
             "0.3.2": {
                 "en": "Messages of the settings dialog (connection test, certificate) are shown in all languages of ioBroker; unexpected database errors during polling are logged instead of stopping the adapter",
