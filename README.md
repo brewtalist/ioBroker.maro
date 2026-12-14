@@ -196,6 +196,9 @@ integrations, whose work helped a lot:
     ### **WORK IN PROGRESS**
 -->
 
+### 0.3.3 (2026-12-14)
+* (brewtalist) names of all channels and states translated into all languages of ioBroker
+
 ### 0.3.2 (2026-12-14)
 * (brewtalist) messages of the settings dialog (connection test, certificate) are shown in all languages of ioBroker
 * (brewtalist) unexpected database errors during polling are logged instead of stopping the adapter
