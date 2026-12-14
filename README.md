@@ -198,6 +198,7 @@ integrations, whose work helped a lot:
 
 ### 0.3.2 (2026-12-14)
 * (brewtalist) messages of the settings dialog (connection test, certificate) are shown in all languages of ioBroker
+* (brewtalist) unexpected database errors during polling are logged instead of stopping the adapter
 
 ### 0.3.1 (2026-12-13)
 * (brewtalist) releases are published automatically from GitHub with npm provenance (trusted publishing)

@@ -472,7 +472,8 @@ class Maro extends utils.Adapter {
             refresh: () => this.updateStatus(),
             wake: () => this.scheduleAction('preheat'),
             sleep: () => this.scheduleAction('sleep'),
-            onSkipConsumed: () => void this.setStateAsync('schedule.skipNext', false, true),
+            onSkipConsumed: () =>
+                void this.setStateAsync('schedule.skipNext', false, true).catch(e => this.logUnexpected('Schedule', e)),
         });
         this.schedule.setEntries(entries);
         this.schedule.setEnabled(enabled);
@@ -854,7 +855,9 @@ class Maro extends utils.Adapter {
         }
         this.statusTimer = this.setTimeout(() => {
             this.statusTimer = undefined;
-            void this.updateStatus().finally(() => this.scheduleStatus());
+            void this.updateStatus()
+                .catch(e => this.logUnexpected('Status', e))
+                .finally(() => this.scheduleStatus());
         }, this.nextPollMs());
     }
 
@@ -864,7 +867,9 @@ class Maro extends utils.Adapter {
         }
         this.profilesTimer = this.setTimeout(() => {
             this.profilesTimer = undefined;
-            void this.updateProfiles().finally(() => this.scheduleProfiles());
+            void this.updateProfiles()
+                .catch(e => this.logUnexpected('Profiles', e))
+                .finally(() => this.scheduleProfiles());
         }, C.FIXED.profilesIntervalMs);
     }
 
@@ -969,7 +974,8 @@ class Maro extends utils.Adapter {
         this.mode = 'ok';
         delete this.lastWarn.Status;
         if (back) {
-            void this.updateProfiles(); // profiles may have changed meanwhile
+            // profiles may have changed meanwhile
+            void this.updateProfiles().catch(e => this.logUnexpected('Profiles', e));
         }
     }
 
@@ -1023,6 +1029,19 @@ class Maro extends utils.Adapter {
         await this.setChanged('status.state', C.STATUS_ERROR);
         if (err.kind === 'certificate') {
             await this.notifyCertificate(err.message);
+        }
+    }
+
+    /**
+     * Logs an unexpected error of a call that is not awaited (e.g. the object database is not reachable),
+     * so it does not become an unhandled promise rejection. Nothing is logged while the adapter stops.
+     *
+     * @param {string} area - Area (Status, Profiles, Schedule)
+     * @param {unknown} err - Error
+     */
+    logUnexpected(area, err) {
+        if (!this.stopping) {
+            this.log.error(`${area} update failed unexpectedly: ${err instanceof Error ? err.message : String(err)}`);
         }
     }
 
