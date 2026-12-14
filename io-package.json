@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "maro",
-        "version": "0.3.1",
+        "version": "0.3.2",
         "news": {
+            "0.3.2": {
+                "en": "Messages of the settings dialog (connection test, certificate) are shown in all languages of ioBroker; unexpected database errors during polling are logged instead of stopping the adapter",
+                "de": "Meldungen des Einstellungsdialogs (Verbindungstest, Zertifikat) werden in allen Sprachen von ioBroker angezeigt; unerwartete Datenbankfehler beim Abfragen werden protokolliert, statt den Adapter zu beenden",
+                "ru": "Сообщения диалога настроек (проверка подключения, сертификат) отображаются на всех языках ioBroker; непредвиденные ошибки базы данных при опросе записываются в журнал, а не останавливают адаптер",
+                "pt": "As mensagens da caixa de diálogo de configurações (teste de conexão, certificado) são exibidas em todos os idiomas do ioBroker; erros inesperados do banco de dados durante a consulta são registrados em vez de parar o adaptador",
+                "nl": "Meldingen van het instellingenvenster (verbindingstest, certificaat) worden in alle talen van ioBroker getoond; onverwachte databasefouten tijdens het opvragen worden gelogd in plaats van de adapter te stoppen",
+                "fr": "Les messages de la boîte de dialogue des paramètres (test de connexion, certificat) sont affichés dans toutes les langues d'ioBroker; les erreurs inattendues de la base de données lors de l'interrogation sont journalisées au lieu d'arrêter l'adaptateur",
+                "it": "I messaggi della finestra delle impostazioni (test di connessione, certificato) vengono mostrati in tutte le lingue di ioBroker; gli errori imprevisti del database durante l'interrogazione vengono registrati invece di arrestare l'adattatore",
+                "es": "Los mensajes del cuadro de diálogo de configuración (prueba de conexión, certificado) se muestran en todos los idiomas de ioBroker; los errores inesperados de la base de datos durante la consulta se registran en lugar de detener el adaptador",
+                "pl": "Komunikaty okna ustawień (test połączenia, certyfikat) są wyświetlane we wszystkich językach ioBroker; nieoczekiwane błędy bazy danych podczas odpytywania są zapisywane w logu zamiast zatrzymywać adapter",
+                "uk": "Повідомлення діалогу налаштувань (перевірка підключення, сертифікат) відображаються всіма мовами ioBroker; неочікувані помилки бази даних під час опитування записуються в журнал, а не зупиняють адаптер",
+                "zh-cn": "设置对话框的消息（连接测试、证书）以 ioBroker 的所有语言显示; 轮询期间意外的数据库错误会被记录，而不会停止适配器"
+            },
             "0.3.1": {
                 "en": "Releases are published automatically from GitHub with npm provenance; older changelog entries moved to CHANGELOG_OLD.md; no functional changes",
                 "de": "Versionen werden automatisch aus GitHub mit npm-Provenance veröffentlicht; ältere Changelog-Einträge nach CHANGELOG_OLD.md verschoben; keine funktionalen Änderungen",

@@ -25,47 +25,193 @@ const { ScheduleRunner, normalizeEntries } = require('./lib/schedule');
 const SCHEDULE_TICK_MS = 10000;
 
 /** Texts for answers to the configuration dialog (admin shows them as they are). */
+/** Supported languages of the texts below (the languages of ioBroker) */
+const UI_LANGS = ['en', 'de', 'ru', 'pt', 'nl', 'fr', 'it', 'es', 'pl', 'uk', 'zh-cn'];
+
+/** Answers to the configuration dialog, in all languages of ioBroker */
 const TEXTS = {
-    missingHost: { en: 'Please enter the address of the machine.', de: 'Bitte die Adresse der Maschine eintragen.' },
-    missingToken: { en: 'Please enter the API token.', de: 'Bitte den API-Token eintragen.' },
+    missingHost: {
+        en: 'Please enter the address of the machine.',
+        de: 'Bitte die Adresse der Maschine eintragen.',
+        ru: 'Введите адрес кофемашины.',
+        pt: 'Insira o endereço da máquina.',
+        nl: 'Voer het adres van de machine in.',
+        fr: "Veuillez saisir l'adresse de la machine.",
+        it: "Inserire l'indirizzo della macchina.",
+        es: 'Introduzca la dirección de la máquina.',
+        pl: 'Wprowadź adres ekspresu.',
+        uk: 'Введіть адресу кавомашини.',
+        'zh-cn': '请输入咖啡机的地址。',
+    },
+    missingToken: {
+        en: 'Please enter the API token.',
+        de: 'Bitte den API-Token eintragen.',
+        ru: 'Введите API-токен.',
+        pt: 'Insira o token da API.',
+        nl: 'Voer de API-token in.',
+        fr: 'Veuillez saisir le jeton API.',
+        it: 'Inserire il token API.',
+        es: 'Introduzca el token de API.',
+        pl: 'Wprowadź token API.',
+        uk: 'Введіть API-токен.',
+        'zh-cn': '请输入 API 令牌。',
+    },
     invalidFingerprint: {
         en: 'The fingerprint is invalid (64 hex characters expected).',
         de: 'Der Fingerprint ist ungültig (64 Hex-Zeichen erwartet).',
+        ru: 'Недопустимый отпечаток (ожидается 64 шестнадцатеричных символа).',
+        pt: 'A impressão digital é inválida (são esperados 64 caracteres hexadecimais).',
+        nl: 'De vingerafdruk is ongeldig (64 hexadecimale tekens verwacht).',
+        fr: "L'empreinte est invalide (64 caractères hexadécimaux attendus).",
+        it: "L'impronta non è valida (sono attesi 64 caratteri esadecimali).",
+        es: 'La huella digital no es válida (se esperan 64 caracteres hexadecimales).',
+        pl: 'Odcisk jest nieprawidłowy (oczekiwano 64 znaków szesnastkowych).',
+        uk: 'Недійсний відбиток (очікується 64 шістнадцяткові символи).',
+        'zh-cn': '指纹无效（需要 64 个十六进制字符）。',
     },
     testOk: {
         en: 'Connected. Status: {status}, {count} profiles, certificate matches.',
         de: 'Verbunden. Status: {status}, {count} Profile, Zertifikat stimmt.',
+        ru: 'Подключено. Статус: {status}, профилей: {count}, сертификат совпадает.',
+        pt: 'Conectado. Status: {status}, {count} perfis, o certificado corresponde.',
+        nl: 'Verbonden. Status: {status}, {count} profielen, certificaat komt overeen.',
+        fr: 'Connecté. État : {status}, {count} profils, le certificat correspond.',
+        it: 'Connesso. Stato: {status}, {count} profili, il certificato corrisponde.',
+        es: 'Conectado. Estado: {status}, {count} perfiles, el certificado coincide.',
+        pl: 'Połączono. Stan: {status}, profile: {count}, certyfikat zgodny.',
+        uk: 'Підключено. Стан: {status}, профілів: {count}, сертифікат збігається.',
+        'zh-cn': '已连接。状态：{status}，{count} 个配置文件，证书一致。',
     },
-    testFailed: { en: 'Connection test failed: {error}', de: 'Verbindungstest fehlgeschlagen: {error}' },
+    testFailed: {
+        en: 'Connection test failed: {error}',
+        de: 'Verbindungstest fehlgeschlagen: {error}',
+        ru: 'Проверка подключения не удалась: {error}',
+        pt: 'O teste de conexão falhou: {error}',
+        nl: 'Verbindingstest mislukt: {error}',
+        fr: 'Le test de connexion a échoué : {error}',
+        it: 'Test di connessione non riuscito: {error}',
+        es: 'La prueba de conexión falló: {error}',
+        pl: 'Test połączenia nie powiódł się: {error}',
+        uk: 'Перевірка підключення не вдалася: {error}',
+        'zh-cn': '连接测试失败：{error}',
+    },
     unreachable: {
         en: 'Machine not reachable (switched off or wrong address?): {error}',
         de: 'Maschine nicht erreichbar (ausgeschaltet oder falsche Adresse?): {error}',
+        ru: 'Кофемашина недоступна (выключена или неверный адрес?): {error}',
+        pt: 'Máquina não acessível (desligada ou endereço errado?): {error}',
+        nl: 'Machine niet bereikbaar (uitgeschakeld of verkeerd adres?): {error}',
+        fr: 'Machine injoignable (éteinte ou mauvaise adresse ?) : {error}',
+        it: 'Macchina non raggiungibile (spenta o indirizzo errato?): {error}',
+        es: 'Máquina no accesible (¿apagada o dirección incorrecta?): {error}',
+        pl: 'Ekspres nieosiągalny (wyłączony lub błędny adres?): {error}',
+        uk: 'Кавомашина недоступна (вимкнена або неправильна адреса?): {error}',
+        'zh-cn': '无法访问咖啡机（已关机或地址错误？）：{error}',
     },
     certInfo: {
         en: 'Fingerprint: {fingerprint}\nSubject: {subject}\nIssuer: {issuer}\nValid from: {validFrom}\nValid to: {validTo}\nNames: {altNames}\nCompared with the entered fingerprint: {compare}',
         de: 'Fingerprint: {fingerprint}\nInhaber: {subject}\nAussteller: {issuer}\nGültig ab: {validFrom}\nGültig bis: {validTo}\nNamen: {altNames}\nVergleich mit dem eingetragenen Fingerprint: {compare}',
+        ru: 'Отпечаток: {fingerprint}\nВладелец: {subject}\nИздатель: {issuer}\nДействителен с: {validFrom}\nДействителен до: {validTo}\nИмена: {altNames}\nСравнение с введённым отпечатком: {compare}',
+        pt: 'Impressão digital: {fingerprint}\nTitular: {subject}\nEmissor: {issuer}\nVálido de: {validFrom}\nVálido até: {validTo}\nNomes: {altNames}\nComparado com a impressão digital inserida: {compare}',
+        nl: 'Vingerafdruk: {fingerprint}\nHouder: {subject}\nUitgever: {issuer}\nGeldig vanaf: {validFrom}\nGeldig tot: {validTo}\nNamen: {altNames}\nVergeleken met de ingevoerde vingerafdruk: {compare}',
+        fr: "Empreinte : {fingerprint}\nTitulaire : {subject}\nÉmetteur : {issuer}\nValide du : {validFrom}\nValide jusqu'au : {validTo}\nNoms : {altNames}\nComparaison avec l'empreinte saisie : {compare}",
+        it: "Impronta: {fingerprint}\nTitolare: {subject}\nEmittente: {issuer}\nValido dal: {validFrom}\nValido fino al: {validTo}\nNomi: {altNames}\nConfronto con l'impronta inserita: {compare}",
+        es: 'Huella digital: {fingerprint}\nTitular: {subject}\nEmisor: {issuer}\nVálido desde: {validFrom}\nVálido hasta: {validTo}\nNombres: {altNames}\nComparación con la huella digital introducida: {compare}',
+        pl: 'Odcisk: {fingerprint}\nWłaściciel: {subject}\nWystawca: {issuer}\nWażny od: {validFrom}\nWażny do: {validTo}\nNazwy: {altNames}\nPorównanie z wprowadzonym odciskiem: {compare}',
+        uk: 'Відбиток: {fingerprint}\nВласник: {subject}\nВидавець: {issuer}\nДійсний з: {validFrom}\nДійсний до: {validTo}\nІмена: {altNames}\nПорівняння з введеним відбитком: {compare}',
+        'zh-cn':
+            '指纹：{fingerprint}\n持有者：{subject}\n颁发者：{issuer}\n有效期自：{validFrom}\n有效期至：{validTo}\n名称：{altNames}\n与输入的指纹比较：{compare}',
     },
-    certMatches: { en: 'matches', de: 'stimmt überein' },
-    certDiffers: { en: 'DIFFERS', de: 'WEICHT AB' },
+    certMatches: {
+        en: 'matches',
+        de: 'stimmt überein',
+        ru: 'совпадает',
+        pt: 'corresponde',
+        nl: 'komt overeen',
+        fr: 'correspond',
+        it: 'corrisponde',
+        es: 'coincide',
+        pl: 'zgodny',
+        uk: 'збігається',
+        'zh-cn': '一致',
+    },
+    certDiffers: {
+        en: 'DIFFERS',
+        de: 'WEICHT AB',
+        ru: 'ОТЛИЧАЕТСЯ',
+        pt: 'DIFERENTE',
+        nl: 'WIJKT AF',
+        fr: 'DIFFÉRENT',
+        it: 'DIVERSO',
+        es: 'DIFERENTE',
+        pl: 'RÓŻNY',
+        uk: 'ВІДРІЗНЯЄТЬСЯ',
+        'zh-cn': '不一致',
+    },
     certReadFailed: {
         en: 'Could not read the certificate: {error}',
         de: 'Zertifikat konnte nicht gelesen werden: {error}',
+        ru: 'Не удалось прочитать сертификат: {error}',
+        pt: 'Não foi possível ler o certificado: {error}',
+        nl: 'Certificaat kon niet worden gelezen: {error}',
+        fr: 'Impossible de lire le certificat : {error}',
+        it: 'Impossibile leggere il certificato: {error}',
+        es: 'No se pudo leer el certificado: {error}',
+        pl: 'Nie można odczytać certyfikatu: {error}',
+        uk: 'Не вдалося прочитати сертифікат: {error}',
+        'zh-cn': '无法读取证书：{error}',
     },
     certNothingToAdopt: {
         en: 'Please read the certificate of the machine first.',
         de: 'Bitte zuerst das Zertifikat der Maschine anzeigen lassen.',
+        ru: 'Сначала нажмите «Показать сертификат кофемашины».',
+        pt: 'Primeiro clique em "Mostrar o certificado da máquina".',
+        nl: 'Klik eerst op "Certificaat van de machine tonen".',
+        fr: "Cliquez d'abord sur « Afficher le certificat de la machine ».",
+        it: 'Fare prima clic su "Mostra il certificato della macchina".',
+        es: 'Primero haga clic en "Mostrar el certificado de la máquina".',
+        pl: 'Najpierw kliknij „Pokaż certyfikat ekspresu”.',
+        uk: 'Спочатку натисніть «Показати сертифікат кавомашини».',
+        'zh-cn': '请先点击“显示咖啡机的证书”。',
     },
     certIsStandard: {
         en: 'This certificate matches the MARO standard. Use "Reset to MARO standard" instead.',
         de: 'Dieses Zertifikat entspricht dem MARO-Standard. Bitte stattdessen "Auf MARO-Standard zurücksetzen" verwenden.',
+        ru: 'Этот сертификат соответствует стандарту MARO. Используйте вместо этого «Сбросить на стандарт MARO».',
+        pt: 'Este certificado corresponde ao padrão MARO. Use "Redefinir para o padrão MARO".',
+        nl: 'Dit certificaat komt overeen met de MARO-standaard. Gebruik in plaats daarvan "Terugzetten naar MARO-standaard".',
+        fr: 'Ce certificat correspond au standard MARO. Utilisez plutôt « Rétablir le standard MARO ».',
+        it: 'Questo certificato corrisponde allo standard MARO. Usare invece "Ripristina lo standard MARO".',
+        es: 'Este certificado coincide con el estándar de MARO. Utilice en su lugar "Restablecer al estándar de MARO".',
+        pl: 'Ten certyfikat odpowiada standardowi MARO. Zamiast tego użyj „Przywróć standard MARO”.',
+        uk: 'Цей сертифікат відповідає стандарту MARO. Натомість використайте «Скинути до стандарту MARO».',
+        'zh-cn': '此证书与 MARO 标准一致。请改用“恢复为 MARO 标准”。',
     },
     certAdopted: {
         en: 'Fingerprint adopted. Please save the settings.',
         de: 'Fingerprint übernommen. Bitte die Einstellungen speichern.',
+        ru: 'Отпечаток принят. Сохраните настройки.',
+        pt: 'Impressão digital adotada. Salve as configurações.',
+        nl: 'Vingerafdruk overgenomen. Sla de instellingen op.',
+        fr: 'Empreinte adoptée. Veuillez enregistrer les paramètres.',
+        it: 'Impronta adottata. Salvare le impostazioni.',
+        es: 'Huella digital adoptada. Guarde la configuración.',
+        pl: 'Odcisk przyjęty. Zapisz ustawienia.',
+        uk: 'Відбиток прийнято. Збережіть налаштування.',
+        'zh-cn': '已采用指纹。请保存设置。',
     },
     certReset: {
         en: 'MARO standard fingerprint entered. Please save the settings.',
         de: 'MARO-Standard-Fingerprint eingetragen. Bitte die Einstellungen speichern.',
+        ru: 'Введён стандартный отпечаток MARO. Сохраните настройки.',
+        pt: 'Impressão digital padrão da MARO inserida. Salve as configurações.',
+        nl: 'MARO-standaardvingerafdruk ingevuld. Sla de instellingen op.',
+        fr: 'Empreinte standard MARO saisie. Veuillez enregistrer les paramètres.',
+        it: "Inserita l'impronta standard MARO. Salvare le impostazioni.",
+        es: 'Huella digital estándar de MARO introducida. Guarde la configuración.',
+        pl: 'Wprowadzono standardowy odcisk MARO. Zapisz ustawienia.',
+        uk: 'Введено стандартний відбиток MARO. Збережіть налаштування.',
+        'zh-cn': '已填入 MARO 标准指纹。请保存设置。',
     },
 };
 
@@ -187,7 +333,8 @@ class Maro extends utils.Adapter {
         await this.setStateAsync('info.connection', false, true);
         try {
             const sys = await this.getForeignObjectAsync('system.config');
-            this.uiLang = sys && sys.common && sys.common.language === 'de' ? 'de' : 'en';
+            const lang = sys && sys.common && sys.common.language;
+            this.uiLang = typeof lang === 'string' && UI_LANGS.includes(lang) ? lang : 'en';
         } catch {
             this.uiLang = 'en';
         }
@@ -325,7 +472,8 @@ class Maro extends utils.Adapter {
             refresh: () => this.updateStatus(),
             wake: () => this.scheduleAction('preheat'),
             sleep: () => this.scheduleAction('sleep'),
-            onSkipConsumed: () => void this.setStateAsync('schedule.skipNext', false, true),
+            onSkipConsumed: () =>
+                void this.setStateAsync('schedule.skipNext', false, true).catch(e => this.logUnexpected('Schedule', e)),
         });
         this.schedule.setEntries(entries);
         this.schedule.setEnabled(enabled);
@@ -707,7 +855,9 @@ class Maro extends utils.Adapter {
         }
         this.statusTimer = this.setTimeout(() => {
             this.statusTimer = undefined;
-            void this.updateStatus().finally(() => this.scheduleStatus());
+            void this.updateStatus()
+                .catch(e => this.logUnexpected('Status', e))
+                .finally(() => this.scheduleStatus());
         }, this.nextPollMs());
     }
 
@@ -717,7 +867,9 @@ class Maro extends utils.Adapter {
         }
         this.profilesTimer = this.setTimeout(() => {
             this.profilesTimer = undefined;
-            void this.updateProfiles().finally(() => this.scheduleProfiles());
+            void this.updateProfiles()
+                .catch(e => this.logUnexpected('Profiles', e))
+                .finally(() => this.scheduleProfiles());
         }, C.FIXED.profilesIntervalMs);
     }
 
@@ -822,7 +974,8 @@ class Maro extends utils.Adapter {
         this.mode = 'ok';
         delete this.lastWarn.Status;
         if (back) {
-            void this.updateProfiles(); // profiles may have changed meanwhile
+            // profiles may have changed meanwhile
+            void this.updateProfiles().catch(e => this.logUnexpected('Profiles', e));
         }
     }
 
@@ -876,6 +1029,19 @@ class Maro extends utils.Adapter {
         await this.setChanged('status.state', C.STATUS_ERROR);
         if (err.kind === 'certificate') {
             await this.notifyCertificate(err.message);
+        }
+    }
+
+    /**
+     * Logs an unexpected error of a call that is not awaited (e.g. the object database is not reachable),
+     * so it does not become an unhandled promise rejection. Nothing is logged while the adapter stops.
+     *
+     * @param {string} area - Area (Status, Profiles, Schedule)
+     * @param {unknown} err - Error
+     */
+    logUnexpected(area, err) {
+        if (!this.stopping) {
+            this.log.error(`${area} update failed unexpectedly: ${err instanceof Error ? err.message : String(err)}`);
         }
     }
 
