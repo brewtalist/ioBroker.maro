@@ -9,6 +9,7 @@ const utils = require('@iobroker/adapter-core');
 const { MaroClient, RequestQueue, normalizeFingerprint, formatFingerprint } = require('./lib/maroClient');
 const C = require('./lib/constants');
 const { ScheduleRunner, normalizeEntries } = require('./lib/schedule');
+const { objectName } = require('./lib/objectNames');
 
 /**
  * Profile as delivered by /api/profiles (fields are not validated).
@@ -592,20 +593,13 @@ class Maro extends utils.Adapter {
     // ------------------------------------------------------------------ objects
 
     async createObjects() {
-        /**
-         * @param {string} en - English
-         * @param {string} de - German
-         * @returns {ioBroker.StringOrTranslated} Translated name
-         */
-        const n = (en, de) => ({ en, de });
-
         /** @type {Array<[string, ioBroker.StringOrTranslated]>} */
         const channels = [
-            ['info', n('Information', 'Information')],
-            ['status', n('Machine status', 'Maschinenstatus')],
-            ['profile', n('Brew profiles', 'Bezugsprofile')],
-            ['brew', n('Brews', 'Bezüge')],
-            ['schedule', n('Wake-up schedule', 'Weckzeiten')],
+            ['info', objectName('info')],
+            ['status', objectName('status')],
+            ['profile', objectName('profile')],
+            ['brew', objectName('brew')],
+            ['schedule', objectName('schedule')],
         ];
         for (const [id, name] of channels) {
             await this.extendObjectAsync(id, { type: 'channel', common: { name }, native: {} });
@@ -622,7 +616,7 @@ class Maro extends utils.Adapter {
             [
                 'info.lastError',
                 {
-                    name: n('Last error', 'Letzter Fehler'),
+                    name: objectName('info.lastError'),
                     type: 'string',
                     role: 'text',
                     read: true,
@@ -633,7 +627,7 @@ class Maro extends utils.Adapter {
             [
                 'info.certificate',
                 {
-                    name: n('Certificate fingerprint in use', 'Verwendeter Zertifikat-Fingerprint'),
+                    name: objectName('info.certificate'),
                     type: 'string',
                     role: 'text',
                     read: true,
@@ -645,7 +639,7 @@ class Maro extends utils.Adapter {
             [
                 'status.state',
                 {
-                    name: n('Status of the machine', 'Status der Maschine'),
+                    name: objectName('status.state'),
                     type: 'string',
                     role: 'text',
                     read: true,
@@ -657,10 +651,7 @@ class Maro extends utils.Adapter {
             [
                 'status.awake',
                 {
-                    name: n(
-                        'Awake (true = wake up/preheat, false = sleep; false also while the heating is off)',
-                        'Wach (true = wecken/vorheizen, false = schlafen; false auch bei abgeschalteter Heizung)',
-                    ),
+                    name: objectName('status.awake'),
                     type: 'boolean',
                     role: 'switch',
                     read: true,
@@ -671,7 +662,7 @@ class Maro extends utils.Adapter {
             [
                 'status.screenLocked',
                 {
-                    name: n('Screen locked (preheating/preheated)', 'Display gesperrt (preheating/preheated)'),
+                    name: objectName('status.screenLocked'),
                     type: 'boolean',
                     role: 'indicator',
                     read: true,
@@ -682,7 +673,7 @@ class Maro extends utils.Adapter {
             [
                 'profile.activeName',
                 {
-                    name: n('Name of the active profile', 'Name des aktiven Profils'),
+                    name: objectName('profile.activeName'),
                     type: 'string',
                     role: 'text',
                     read: true,
@@ -693,7 +684,7 @@ class Maro extends utils.Adapter {
             [
                 'profile.list',
                 {
-                    name: n('All profiles (JSON)', 'Alle Profile (JSON)'),
+                    name: objectName('profile.list'),
                     type: 'string',
                     role: 'json',
                     read: true,
@@ -704,7 +695,7 @@ class Maro extends utils.Adapter {
             [
                 'brew.running',
                 {
-                    name: n('Brew running', 'Bezug läuft'),
+                    name: objectName('brew.running'),
                     type: 'boolean',
                     role: 'indicator.working',
                     read: true,
@@ -715,7 +706,7 @@ class Maro extends utils.Adapter {
             [
                 'brew.lastStart',
                 {
-                    name: n('Start of the last brew', 'Beginn des letzten Bezugs'),
+                    name: objectName('brew.lastStart'),
                     type: 'number',
                     role: 'date',
                     read: true,
@@ -726,7 +717,7 @@ class Maro extends utils.Adapter {
             [
                 'brew.lastDuration',
                 {
-                    name: n('Duration of the last brew', 'Dauer des letzten Bezugs'),
+                    name: objectName('brew.lastDuration'),
                     type: 'number',
                     role: 'value',
                     unit: 's',
@@ -738,7 +729,7 @@ class Maro extends utils.Adapter {
             [
                 'brew.count',
                 {
-                    name: n('Number of brews', 'Anzahl Bezüge'),
+                    name: objectName('brew.count'),
                     type: 'number',
                     role: 'value',
                     read: true,
@@ -749,7 +740,7 @@ class Maro extends utils.Adapter {
             [
                 'brew.countReset',
                 {
-                    name: n('Reset brew counter', 'Bezugszähler zurücksetzen'),
+                    name: objectName('brew.countReset'),
                     type: 'boolean',
                     role: 'button',
                     read: false,
@@ -760,7 +751,7 @@ class Maro extends utils.Adapter {
             [
                 'schedule.enabled',
                 {
-                    name: n('Wake-up schedule on/off', 'Weckzeiten ein/aus'),
+                    name: objectName('schedule.enabled'),
                     type: 'boolean',
                     role: 'switch.enable',
                     read: true,
@@ -771,7 +762,7 @@ class Maro extends utils.Adapter {
             [
                 'schedule.skipNext',
                 {
-                    name: n('Skip the next wake-up once', 'Nächste Weckzeit einmalig auslassen'),
+                    name: objectName('schedule.skipNext'),
                     type: 'boolean',
                     role: 'switch',
                     read: true,
@@ -782,7 +773,7 @@ class Maro extends utils.Adapter {
             [
                 'schedule.active',
                 {
-                    name: n('Keep-warm window running', 'Warm-halten-Zeitraum läuft'),
+                    name: objectName('schedule.active'),
                     type: 'boolean',
                     role: 'indicator',
                     read: true,
@@ -793,7 +784,7 @@ class Maro extends utils.Adapter {
             [
                 'schedule.current',
                 {
-                    name: n('Running schedule entry (text)', 'Laufender Weckzeit-Eintrag (Text)'),
+                    name: objectName('schedule.current'),
                     type: 'string',
                     role: 'text',
                     read: true,
@@ -804,7 +795,7 @@ class Maro extends utils.Adapter {
             [
                 'schedule.next',
                 {
-                    name: n('Next wake-up', 'Nächste Weckzeit'),
+                    name: objectName('schedule.next'),
                     type: 'number',
                     role: 'date',
                     read: true,
@@ -832,7 +823,7 @@ class Maro extends utils.Adapter {
         return {
             type: 'state',
             common: {
-                name: { en: 'Active profile', de: 'Aktives Profil' },
+                name: objectName('profile.active'),
                 type: 'string',
                 role: 'text',
                 read: true,

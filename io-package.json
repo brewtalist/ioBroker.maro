@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "maro",
-        "version": "0.3.2",
+        "version": "0.3.3",
         "news": {
+            "0.3.3": {
+                "en": "Names of all channels and states translated into all languages of ioBroker",
+                "de": "Namen aller Kanäle und Datenpunkte in alle Sprachen von ioBroker übersetzt",
+                "ru": "Названия всех каналов и состояний переведены на все языки ioBroker",
+                "pt": "Nomes de todos os canais e estados traduzidos para todos os idiomas do ioBroker",
+                "nl": "Namen van alle kanalen en states vertaald in alle talen van ioBroker",
+                "fr": "Noms de tous les canaux et états traduits dans toutes les langues d'ioBroker",
+                "it": "Nomi di tutti i canali e stati tradotti in tutte le lingue di ioBroker",
+                "es": "Nombres de todos los canales y estados traducidos a todos los idiomas de ioBroker",
+                "pl": "Nazwy wszystkich kanałów i stanów przetłumaczone na wszystkie języki ioBroker",
+                "uk": "Назви всіх каналів і станів перекладено всіма мовами ioBroker",
+                "zh-cn": "所有通道和状态的名称已翻译为 ioBroker 的所有语言"
+            },
             "0.3.2": {
                 "en": "Messages of the settings dialog (connection test, certificate) are shown in all languages of ioBroker; unexpected database errors during polling are logged instead of stopping the adapter",
                 "de": "Meldungen des Einstellungsdialogs (Verbindungstest, Zertifikat) werden in allen Sprachen von ioBroker angezeigt; unerwartete Datenbankfehler beim Abfragen werden protokolliert, statt den Adapter zu beenden",
@@ -200,7 +213,19 @@
             "_id": "info",
             "type": "channel",
             "common": {
-                "name": "Information"
+                "name": {
+                    "en": "Information",
+                    "de": "Information",
+                    "ru": "Информация",
+                    "pt": "Informação",
+                    "nl": "Informatie",
+                    "fr": "Information",
+                    "it": "Informazioni",
+                    "es": "Información",
+                    "pl": "Informacje",
+                    "uk": "Інформація",
+                    "zh-cn": "信息"
+                }
             },
             "native": {}
         },
@@ -211,7 +236,16 @@
                 "role": "indicator.connected",
                 "name": {
                     "en": "Device or service connected",
-                    "de": "Gerät oder Dienst verbunden"
+                    "de": "Gerät oder Dienst verbunden",
+                    "ru": "Устройство или сервис подключены",
+                    "pt": "Dispositivo ou serviço conectado",
+                    "nl": "Apparaat of dienst verbonden",
+                    "fr": "Appareil ou service connecté",
+                    "it": "Dispositivo o servizio connesso",
+                    "es": "Dispositivo o servicio conectado",
+                    "pl": "Urządzenie lub usługa połączone",
+                    "uk": "Пристрій або сервіс підключено",
+                    "zh-cn": "设备或服务已连接"
                 },
                 "type": "boolean",
                 "read": true,
