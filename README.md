@@ -57,6 +57,7 @@ temperatures, or reading shot data.
 | Tab | Setting | Default |
 |---|---|---|
 | Connection | Address (IP or host name), required | – |
+| Connection | Port (HTTPS) | 443 |
 | Connection | API token, required (stored encrypted) | – |
 | Connection | Button "Test connection" (reads status and profiles) | |
 | Certificate | Certificate fingerprint (SHA-256) | known value of firmware 2.2 |
@@ -108,6 +109,8 @@ Rules:
   sleep at the device or by its power management.
 - "sleep afterwards" waits until a running activity (brewing, steam ...) has finished, at most 15 min.
 - The time of the ioBroker host applies. The day refers to the start time, so an entry may run past midnight.
+- A start that is noticed more than 5 min late (e.g. after a jump of the system clock or a paused system) is skipped.
+  A "keep warm" window that is still running at that moment is joined.
 - **Every wake-up via the API locks the screen of the machine** (by design of the API). It has to be unlocked at the
   device. With "keep warm" this can happen several times.
 
@@ -131,7 +134,7 @@ the settings only sets its initial value; changing the switch in the settings ov
 | `brew.lastStart` | number | R | start of the last counted brew (timestamp) |
 | `brew.lastDuration` | number | R | duration of the last counted brew in seconds |
 | `brew.count` | number | R | number of counted brews (kept across restarts) |
-| `brew.countReset` | boolean | W | write `true` to reset `brew.count` |
+| `brew.countReset` | boolean | W | write `true` to reset `brew.count` (other values are ignored) |
 | `schedule.enabled` | boolean | R/W | wake-up schedule on/off (no restart needed) |
 | `schedule.skipNext` | boolean | R/W | skip the next wake-up once; resets itself |
 | `schedule.active` | boolean | R | a keep-warm window is running |
@@ -195,6 +198,15 @@ integrations, whose work helped a lot:
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+
+### 0.3.4 (2026-12-15)
+* (brewtalist) `brew.countReset` only resets the counter when `true` is written
+* (brewtalist) status is polled with the interval of the new status right after a command
+* (brewtalist) wake-ups that are noticed more than 5 min late (clock jump, paused system) are skipped
+* (brewtalist) `info.connection` and `brew.running` are set to false when the adapter stops
+* (brewtalist) port of the machine can be set in the settings
+* (brewtalist) names of objects changed by the user are kept
+* (brewtalist) durations of the wake-up schedule are translated
 
 ### 0.3.3 (2026-12-14)
 * (brewtalist) names of all channels and states translated into all languages of ioBroker

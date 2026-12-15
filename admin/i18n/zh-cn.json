@@ -2,6 +2,8 @@
     "tabConnection": "连接",
     "lblHost": "咖啡机地址（IP 或主机名）",
     "hlpHost": "例如 192.168.178.50 或 mm1-xxxx.fritz.box。建议在路由器中为其设置固定 IP 地址。",
+    "lblPort": "端口",
+    "hlpPort": "咖啡机的 HTTPS 端口，通常为 443",
     "errHost": "必填：请输入咖啡机的地址。",
     "lblToken": "API 令牌",
     "hlpToken": "加密存储。",

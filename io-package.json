@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "maro",
-        "version": "0.3.3",
+        "version": "0.3.4",
         "news": {
+            "0.3.4": {
+                "en": "brew.countReset only resets on true; faster status update after commands; wake-ups found more than 5 min late are skipped; connection and brew states reset when the adapter stops; port in the settings; names changed by the user are kept; durations translated",
+                "de": "brew.countReset setzt nur bei true zurück; schnellere Statusabfrage nach Befehlen; mehr als 5 Min. verspätete Weckzeiten werden ausgelassen; Verbindung und Bezug werden beim Beenden zurückgesetzt; Port in den Einstellungen; vom Benutzer geänderte Namen bleiben erhalten; Dauern übersetzt",
+                "ru": "brew.countReset сбрасывает только при true; более быстрый опрос состояния после команд; пробуждения, обнаруженные с опозданием более 5 мин, пропускаются; соединение и приготовление сбрасываются при остановке адаптера; порт в настройках; изменённые пользователем названия сохраняются; длительности переведены",
+                "pt": "brew.countReset só redefine com true; atualização de estado mais rápida após comandos; despertares detetados com mais de 5 min de atraso são ignorados; conexão e extração redefinidas quando o adaptador para; porta nas configurações; nomes alterados pelo usuário são mantidos; durações traduzidas",
+                "nl": "brew.countReset reset alleen bij true; snellere statusupdate na opdrachten; wekmomenten die meer dan 5 min te laat worden gevonden, worden overgeslagen; verbinding en zetten worden gereset bij het stoppen van de adapter; poort in de instellingen; door de gebruiker gewijzigde namen blijven behouden; duren vertaald",
+                "fr": "brew.countReset ne réinitialise qu'avec true ; mise à jour de l'état plus rapide après les commandes ; les réveils détectés avec plus de 5 min de retard sont ignorés ; connexion et extraction réinitialisées à l'arrêt de l'adaptateur ; port dans les paramètres ; les noms modifiés par l'utilisateur sont conservés ; durées traduites",
+                "it": "brew.countReset azzera solo con true; aggiornamento dello stato più rapido dopo i comandi; i risvegli rilevati con più di 5 min di ritardo vengono saltati; connessione ed estrazione azzerate all'arresto dell'adattatore; porta nelle impostazioni; i nomi modificati dall'utente vengono mantenuti; durate tradotte",
+                "es": "brew.countReset solo restablece con true; actualización de estado más rápida tras los comandos; las activaciones detectadas con más de 5 min de retraso se omiten; conexión y extracción se restablecen al detener el adaptador; puerto en la configuración; los nombres cambiados por el usuario se conservan; duraciones traducidas",
+                "pl": "brew.countReset zeruje tylko przy true; szybsza aktualizacja stanu po poleceniach; wybudzenia wykryte z ponad 5-minutowym opóźnieniem są pomijane; połączenie i parzenie są resetowane przy zatrzymaniu adaptera; port w ustawieniach; nazwy zmienione przez użytkownika są zachowywane; czasy trwania przetłumaczone",
+                "uk": "brew.countReset скидає лише при true; швидше оновлення стану після команд; пробудження, виявлені із запізненням понад 5 хв, пропускаються; з’єднання та приготування скидаються під час зупинки адаптера; порт у налаштуваннях; змінені користувачем назви зберігаються; тривалості перекладено",
+                "zh-cn": "brew.countReset 仅在 true 时重置；命令后更快更新状态；延迟超过 5 分钟才发现的唤醒将被跳过；适配器停止时重置连接和萃取状态；设置中可配置端口；保留用户更改的名称；时长已翻译"
+            },
             "0.3.3": {
                 "en": "Names of all channels and states translated into all languages of ioBroker; tab bar of the settings dialog readable on small screens",
                 "de": "Namen aller Kanäle und Datenpunkte in alle Sprachen von ioBroker übersetzt; Reiterleiste des Einstellungsdialogs auf kleinen Bildschirmen lesbar",

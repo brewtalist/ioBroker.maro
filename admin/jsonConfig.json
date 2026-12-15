@@ -21,6 +21,19 @@
                     "lg": 4,
                     "xl": 4
                 },
+                "port": {
+                    "type": "number",
+                    "label": "lblPort",
+                    "help": "hlpPort",
+                    "min": 1,
+                    "max": 65535,
+                    "default": 443,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 2,
+                    "xl": 2
+                },
                 "token": {
                     "type": "password",
                     "label": "lblToken",
@@ -471,33 +484,27 @@
                             "options": [
                                 {
                                     "label": "10 min",
-                                    "value": 10,
-                                    "noTranslation": true
+                                    "value": 10
                                 },
                                 {
                                     "label": "20 min",
-                                    "value": 20,
-                                    "noTranslation": true
+                                    "value": 20
                                 },
                                 {
                                     "label": "30 min",
-                                    "value": 30,
-                                    "noTranslation": true
+                                    "value": 30
                                 },
                                 {
                                     "label": "40 min",
-                                    "value": 40,
-                                    "noTranslation": true
+                                    "value": 40
                                 },
                                 {
                                     "label": "50 min",
-                                    "value": 50,
-                                    "noTranslation": true
+                                    "value": 50
                                 },
                                 {
                                     "label": "60 min",
-                                    "value": 60,
-                                    "noTranslation": true
+                                    "value": 60
                                 }
                             ]
                         },

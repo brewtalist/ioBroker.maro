@@ -2,6 +2,8 @@
     "tabConnection": "Połączenie",
     "lblHost": "Adres ekspresu (IP lub nazwa hosta)",
     "hlpHost": "np. 192.168.178.50 lub mm1-xxxx.fritz.box. Zalecany jest stały adres IP w routerze.",
+    "lblPort": "Port",
+    "hlpPort": "Port HTTPS ekspresu, zwykle 443",
     "errHost": "Wymagane: wprowadź adres ekspresu.",
     "lblToken": "Token API",
     "hlpToken": "Przechowywany w postaci zaszyfrowanej.",
