@@ -25,6 +25,9 @@ const { objectName } = require('./lib/objectNames');
 
 const SCHEDULE_TICK_MS = 10000;
 
+/** Options for extendObject: keep a name the user has changed */
+const PRESERVE_NAME = { preserve: { common: ['name'] } };
+
 /** Texts for answers to the configuration dialog (admin shows them as they are). */
 /** Supported languages of the texts below (the languages of ioBroker) */
 const UI_LANGS = ['en', 'de', 'ru', 'pt', 'nl', 'fr', 'it', 'es', 'pl', 'uk', 'zh-cn'];
@@ -523,6 +526,7 @@ class Maro extends utils.Adapter {
             return;
         }
         await this.applyStatus(res.status);
+        this.scheduleStatus(); // poll with the interval of the new status
     }
 
     /**
@@ -548,7 +552,13 @@ class Maro extends utils.Adapter {
             }
             this.queue.destroy();
             this.tempClients.clear();
-            callback();
+            // the machine is no longer watched: no connection and no brew in progress
+            Promise.all([
+                this.setStateAsync('info.connection', false, true),
+                this.setStateAsync('brew.running', false, true),
+            ])
+                .catch(() => undefined)
+                .finally(() => callback());
         } catch {
             callback();
         }
@@ -602,7 +612,7 @@ class Maro extends utils.Adapter {
             ['schedule', objectName('schedule')],
         ];
         for (const [id, name] of channels) {
-            await this.extendObjectAsync(id, { type: 'channel', common: { name }, native: {} });
+            await this.extendObjectAsync(id, { type: 'channel', common: { name }, native: {} }, PRESERVE_NAME);
         }
 
         /** @type {Record<string, string>} */
@@ -805,7 +815,7 @@ class Maro extends utils.Adapter {
             ],
         ];
         for (const [id, common] of states) {
-            await this.extendObjectAsync(id, { type: 'state', common, native: {} });
+            await this.extendObjectAsync(id, { type: 'state', common, native: {} }, PRESERVE_NAME);
         }
 
         // profile.active is replaced completely whenever the list of profiles changes
@@ -1226,7 +1236,13 @@ class Maro extends utils.Adapter {
         const json = JSON.stringify(statesMap);
         if (json !== this.profileStatesJson) {
             this.profileStatesJson = json;
-            await this.setObjectAsync('profile.active', this.profileActiveObject(statesMap));
+            // replaced completely so that removed profiles disappear; a name set by the user is kept
+            const obj = this.profileActiveObject(statesMap);
+            const existing = await this.getObjectAsync('profile.active');
+            if (existing && existing.common && existing.common.name) {
+                obj.common.name = existing.common.name;
+            }
+            await this.setObjectAsync('profile.active', obj);
         }
         const activeProfile = profiles.find(p => String(p.id) === active);
         await this.setChanged('profile.list', JSON.stringify(profiles));
@@ -1259,7 +1275,12 @@ class Maro extends utils.Adapter {
             } else if (local === 'profile.active') {
                 await this.commandProfile(state.val);
             } else if (local === 'brew.countReset') {
-                await this.commandCountReset();
+                if (state.val) {
+                    await this.commandCountReset();
+                } else {
+                    // a button only reacts to true; acknowledge other values without resetting
+                    await this.setStateAsync('brew.countReset', state.val, true);
+                }
             } else if (local === 'schedule.enabled') {
                 await this.commandScheduleEnabled(!!state.val);
             } else if (local === 'schedule.skipNext') {
@@ -1305,6 +1326,8 @@ class Maro extends utils.Adapter {
             } else {
                 await this.writeAwake(wanted, true);
             }
+            // the status changes now: poll with the interval of the new status instead of the old one
+            this.scheduleStatus();
             this.log.info(`Command ${action} executed, status ${res.status || '?'}`);
             if (!wanted && this.schedule) {
                 this.schedule.userSlept();

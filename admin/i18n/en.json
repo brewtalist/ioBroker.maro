@@ -2,6 +2,8 @@
     "tabConnection": "Connection",
     "lblHost": "Address of the machine (IP or host name)",
     "hlpHost": "e.g. 192.168.178.50 or mm1-xxxx.fritz.box. A fixed IP address in the router is recommended.",
+    "lblPort": "Port",
+    "hlpPort": "HTTPS port of the machine, normally 443",
     "errHost": "Required: please enter the address of the machine.",
     "lblToken": "API token",
     "hlpToken": "Stored encrypted.",

@@ -2,6 +2,8 @@
     "tabConnection": "Verbinding",
     "lblHost": "Adres van de machine (IP of hostnaam)",
     "hlpHost": "bijv. 192.168.178.50 of mm1-xxxx.fritz.box. Een vast IP-adres in de router wordt aanbevolen.",
+    "lblPort": "Poort",
+    "hlpPort": "HTTPS-poort van de machine, normaal 443",
     "errHost": "Verplicht: voer het adres van de machine in.",
     "lblToken": "API-token",
     "hlpToken": "Wordt versleuteld opgeslagen.",

@@ -246,6 +246,32 @@ describe('lib/schedule', () => {
             expect(env.wakes).to.equal(1);
         });
 
+        it('does not wake late after a jump of the clock', async () => {
+            const env = setup([{ days: 'mon-fri', time: '06:30' }]);
+            await env.run(10000);
+            env.t += 9 * 3600000; // clock jumps from 06:00 to 15:00
+            await env.runner.tick();
+            expect(env.wakes).to.equal(0);
+            expect(env.logs.some(([, m]) => m.includes('missed') && m.includes('too late'))).to.equal(true);
+        });
+
+        it('still wakes a few minutes late, e.g. after a short pause of the system', async () => {
+            const env = setup([{ days: 'mon-fri', time: '06:30' }]);
+            await env.run(10000);
+            env.t = MON(6, 33);
+            await env.runner.tick();
+            expect(env.wakes).to.equal(1);
+        });
+
+        it('joins a keep-warm window that is still running after a jump of the clock', async () => {
+            const env = setup([{ days: 'mon-fri', time: '06:30', keepAwake: true, duration: 60 }]);
+            await env.run(10000);
+            env.t = MON(7, 0);
+            await env.runner.tick();
+            expect(env.wakes).to.equal(1);
+            expect(env.runner.view().active).to.equal(true);
+        });
+
         it('does nothing while disabled and reports no next start', async () => {
             const env = setup([{ days: 'daily', time: '06:30' }]);
             env.runner.setEnabled(false);
