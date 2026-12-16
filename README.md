@@ -12,7 +12,7 @@
 
 > This is my very first ioBroker adapter. Feedback and bug reports are very welcome.
 
-Connects a [**MARO Model 1**](https://maro.coffee/en/products/maro-model-1) espresso machine via its **local REST API** (firmware 2.2 or newer) to ioBroker.
+Connects a [**MARO Model 1**](https://maro.coffee/en/products/maro-model-1) espresso machine via its **local REST API** (firmware 2.2.0 or newer) to ioBroker.
 
 **Communication is local only.** The adapter talks to the machine directly in your network; no MARO cloud
 account and no internet connection are used (for now).
@@ -23,34 +23,39 @@ account and no internet connection are used (for now).
 
 ### What the adapter can do
 
-- Read the status of the machine (adaptive polling: faster while brewing)
+- Read the status of the machine (polling is faster during a brew)
 - Wake the machine up (preheat) and put it to sleep
 - Select the brew profile for the next brew
 - Detect brews: running indicator, start, duration and a counter
 - Wake-up schedule: preheats the machine from standby at set times, optionally keeps it warm for 10–60 min and puts it back to sleep afterwards
 - Detect "switched off", "error" and "not configured"
-- Check the TLS certificate of the machine against a pinned SHA-256 fingerprint **before** the API token is sent
+- Check the TLS certificate of the machine against a pinned SHA-256 fingerprint **before** the API token (your access
+  key) is sent
 
 What the local API does **not** offer: switching the machine on, starting a brew, changing recipes or
 temperatures, or reading shot data.
 
 ### Requirements
 
-- MARO Model 1 with firmware 2.2 or newer
-- The API token of the machine. The machine shows its host name, IPv4 address and API token under
+- MARO Model 1 with firmware 2.2.0 or newer
+- The API token of the machine. The machine shows its host name or IPv4 address and your personal API token under
   "System Settings/System Info/API Token".
 - The machine must be **switched on at the device**. The adapter can wake it up from sleep, but cannot switch it on.
 - One adapter instance per machine.
 - A fixed IP address for the machine in your router is recommended.
+  To do so, read the host name of the MARO under "Settings/WIFI/Details/Hostname"; it starts with "MM1-EG…". Look it
+  up in your router, e.g. in a FRITZ!Box under "Netzwerk/Netzwerkverbindungen", and edit the entry (pencil). In
+  "Details zum Gerät" under "Heimnetz/IPv4-Adresse" activate the option "IPv4-Adresse dauerhaft zuweisen" (menu names
+  of the German FRITZ!OS 8.51; they may differ in other versions and languages).
 
 ### Tested with
 
 | Component | Version |
 |---|---|
 | MARO Model 1 firmware | 2.2.0 |
-| js-controller | 7.2.2 |
-| Admin | 8.0.11 |
-| Node.js | 22.24.0 |
+| js-controller | 7.2.5 |
+| Admin | 8.3.15 |
+| Node.js | 24.24.0 |
 
 ### Configuration
 
@@ -60,7 +65,7 @@ temperatures, or reading shot data.
 | Connection | Port (HTTPS) | 443 |
 | Connection | API token, required (stored encrypted) | – |
 | Connection | Button "Test connection" (reads status and profiles) | |
-| Certificate | Certificate fingerprint (SHA-256) | known value of firmware 2.2 |
+| Certificate | Certificate fingerprint (SHA-256) | known value of firmware 2.2.0 |
 | Certificate | Buttons "Show certificate of the machine", "Adopt fingerprint" (after explicit confirmation), "Reset to MARO standard" | |
 | Polling and brews | Polling interval during a brew | 1 s (1–5) |
 | Polling and brews | Polling interval while awake | 2 s (2–20) |
@@ -83,10 +88,10 @@ log.
 ### Wake-up schedule
 
 **Intended use:** activate the energy-saving mode on your MARO and leave the machine switched on permanently. It then
-switches its heating off by itself when it is not used, and the schedule makes sure it is preheated at your times.
-
-The wake-up schedule preheats your MARO automatically at set times when it is in energy-saving standby
-(heating off). Optionally the adapter keeps it warm for a while and puts it back to sleep afterwards.
+switches the heating of the brew group off by itself after a while when it is not used (you find the settings for this
+on your MARO). The wake-up schedule of this adapter makes sure it is preheated at the times you want. Optionally the
+adapter keeps it warm for a while afterwards (that is, it wakes it again when the energy-saving mode set on the MARO
+takes effect) and puts it back to sleep at the end.
 
 In the tab "Wake-up schedule" you can switch the schedule on and add entries with "+":
 
@@ -95,9 +100,9 @@ In the tab "Wake-up schedule" you can switch the schedule on and add entries wit
 | active | entry on/off |
 | Days | daily, Mon–Fri, Sat+Sun or a single weekday |
 | Start time | time of the wake-up |
-| keep warm | during the duration, wake the machine again whenever it falls asleep |
+| keep warm | if the machine falls asleep during this time, it is woken again shortly afterwards |
 | Duration | 10–60 min (only with "keep warm") |
-| sleep afterwards | put the machine to sleep at the end (only with "keep warm") |
+| sleep afterwards | deliberately put the machine to sleep at the end (only with "keep warm") |
 
 Rules:
 
@@ -111,11 +116,12 @@ Rules:
 - The time of the ioBroker host applies. The day refers to the start time, so an entry may run past midnight.
 - A start that is noticed more than 5 min late (e.g. after a jump of the system clock or a paused system) is skipped.
   A "keep warm" window that is still running at that moment is joined.
-- **Every wake-up via the API locks the screen of the machine** (by design of the API). It has to be unlocked at the
+- **Every wake-up via the API locks the screen of the machine** (by design of MARO's API). It has to be unlocked at the
   device. With "keep warm" this can happen several times.
 
-`schedule.enabled` can be switched by scripts (e.g. holidays, presence) without restarting the adapter. The switch in
-the settings only sets its initial value; changing the switch in the settings overrides the state.
+The state `schedule.enabled` (see below) can be switched by your own script (e.g. holidays, presence) without
+restarting the adapter. The switch in the settings only sets its initial value; changing the switch in the settings
+overrides the state.
 
 ### States
 
@@ -156,7 +162,7 @@ A differing certificate additionally creates an ioBroker notification. The API t
 
 - The machine only offers HTTPS (TLS 1.3) with a certificate of the non-public "MARO Root CA". The adapter
   therefore checks the certificate by its SHA-256 fingerprint and only then sends the API token.
-- The same certificate is used by all machines with firmware 2.2. Pinning protects against other devices in your
+- The same certificate is used by all machines with firmware 2.2.0. Pinning protects against other devices in your
   network pretending to be the machine; it does not protect against someone who has extracted the key of a machine.
 - Recommendation: put the machine into a separate IoT/guest network and only allow ioBroker to reach port 443.
 
@@ -187,7 +193,7 @@ This adapter was written from scratch for ioBroker; no code was taken over. Know
 the OpenAPI description that the machine itself provides. Many thanks to the authors of two Home Assistant
 integrations, whose work helped a lot:
 
-- [ressl/maro-model-1](https://github.com/ressl/maro-model-1): the certificate of firmware 2.2 used as the
+- [ressl/maro-model-1](https://github.com/ressl/maro-model-1): the certificate of firmware 2.2.0 used as the
   pinned default fingerprint, experience with retrying requests after short connection resets, and ideas for brew
   detection and morning preheating that led to the brew counter and the wake-up schedule.
 - [Zaunei/hass_integration_maro_community](https://github.com/Zaunei/hass_integration_maro_community): the
@@ -198,6 +204,10 @@ integrations, whose work helped a lot:
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+
+### 0.3.5 (2026-12-16)
+* (brewtalist) German documentation added (doc/de/README.md)
+* (brewtalist) README updated: tested versions, how to set a fixed IP address, purpose of the wake-up schedule
 
 ### 0.3.4 (2026-12-15)
 * (brewtalist) `brew.countReset` only resets the counter when `true` is written

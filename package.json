@@ -1,6 +1,6 @@
 {
   "name": "iobroker.maro",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "Unofficial adapter for MARO Model 1 espresso machines via the local API",
   "author": {
     "name": "brewtalist",

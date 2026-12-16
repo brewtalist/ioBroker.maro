@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "maro",
-        "version": "0.3.4",
+        "version": "0.3.5",
         "news": {
+            "0.3.5": {
+                "en": "German documentation added; README updated (tested versions, fixed IP address, wake-up schedule)",
+                "de": "Deutsche Dokumentation hinzugefügt; README aktualisiert (getestete Versionen, feste IP-Adresse, Weckzeiten)",
+                "ru": "Добавлена документация на немецком языке; README обновлён (проверенные версии, фиксированный IP-адрес, расписание пробуждения)",
+                "pt": "Documentação em alemão adicionada; README atualizado (versões testadas, endereço IP fixo, horários de despertar)",
+                "nl": "Duitse documentatie toegevoegd; README bijgewerkt (geteste versies, vast IP-adres, wekschema)",
+                "fr": "Documentation en allemand ajoutée ; README mis à jour (versions testées, adresse IP fixe, horaires de réveil)",
+                "it": "Aggiunta la documentazione in tedesco; README aggiornato (versioni testate, indirizzo IP fisso, orari di risveglio)",
+                "es": "Añadida documentación en alemán; README actualizado (versiones probadas, dirección IP fija, horario de activación)",
+                "pl": "Dodano dokumentację w języku niemieckim; zaktualizowano README (testowane wersje, stały adres IP, harmonogram wybudzania)",
+                "uk": "Додано документацію німецькою мовою; README оновлено (перевірені версії, фіксована IP-адреса, розклад пробудження)",
+                "zh-cn": "新增德语文档；更新 README（测试版本、固定 IP 地址、唤醒时间表）"
+            },
             "0.3.4": {
                 "en": "brew.countReset only resets on true; faster status update after commands; wake-ups found more than 5 min late are skipped; connection and brew states reset when the adapter stops; port in the settings; names changed by the user are kept; durations translated",
                 "de": "brew.countReset setzt nur bei true zurück; schnellere Statusabfrage nach Befehlen; mehr als 5 Min. verspätete Weckzeiten werden ausgelassen; Verbindung und Bezug werden beim Beenden zurückgesetzt; Port in den Einstellungen; vom Benutzer geänderte Namen bleiben erhalten; Dauern übersetzt",
@@ -133,7 +146,11 @@
                 "admin": ">=7.6.20"
             }
         ],
-        "messagebox": true
+        "messagebox": true,
+        "docs": {
+            "en": "README.md",
+            "de": "doc/de/README.md"
+        }
     },
     "native": {
         "host": "",
