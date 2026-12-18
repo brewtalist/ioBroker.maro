@@ -20,24 +20,31 @@ account and no internet connection are used (for now).
 > **Disclaimer:** This is an unofficial community project. It is not affiliated with, endorsed by or
 > supported by MARO Coffee Engineering GmbH. "MARO" and "Model 1" are names of their respective owner and are
 > used only to describe which device this adapter works with.
+>
+> Use at your own risk. The adapter was developed carefully to the best of the author's knowledge, tested, and uses only
+> the documented local API of the machine. It is, however, provided without any warranty (see [License](#license)). To
+> the extent permitted by law, the author accepts no liability for damage to the machine, other devices or data, or for
+> any other consequences of its use.
 
 ### What the adapter can do
 
-- Read the status of the machine (polling is faster during a brew)
+- Read the status of the machine: from firmware 2.2.1 on, the machine reports every change itself (live updates);
+  with firmware 2.2.0 the adapter polls it, faster during a brew
 - Wake the machine up (preheat) and put it to sleep
 - Select the brew profile for the next brew
 - Detect brews: running indicator, start, duration and a counter
 - Wake-up schedule: preheats the machine from standby at set times, optionally keeps it warm for 10–60 min and puts it back to sleep afterwards
 - Detect "switched off", "error" and "not configured"
-- Check the TLS certificate of the machine against a pinned SHA-256 fingerprint **before** the API token (your access
-  key) is sent
+- Check the TLS certificate of the machine against the MARO Root CA **before** the API token (your access key) is
+  sent
 
 What the local API does **not** offer: switching the machine on, starting a brew, changing recipes or
 temperatures, or reading shot data.
 
 ### Requirements
 
-- MARO Model 1 with firmware 2.2.0 or newer
+- MARO Model 1 with firmware 2.2.0 or newer (live updates from 2.2.1 on)
+- ioBroker Admin 8.0.9 or newer
 - The API token of the machine. The machine shows its host name or IPv4 address and your personal API token under
   "System Settings/System Info/API Token".
 - The machine must be **switched on at the device**. The adapter can wake it up from sleep, but cannot switch it on.
@@ -52,7 +59,7 @@ temperatures, or reading shot data.
 
 | Component | Version |
 |---|---|
-| MARO Model 1 firmware | 2.2.0 |
+| MARO Model 1 firmware | 2.2.0, 2.2.1 |
 | js-controller | 7.2.5 |
 | Admin | 8.3.15 |
 | Node.js | 24.24.0 |
@@ -65,25 +72,46 @@ temperatures, or reading shot data.
 | Connection | Port (HTTPS) | 443 |
 | Connection | API token, required (stored encrypted) | – |
 | Connection | Button "Test connection" (reads status and profiles) | |
-| Certificate | Certificate fingerprint (SHA-256) | known value of firmware 2.2.0 |
-| Certificate | Buttons "Show certificate of the machine", "Adopt fingerprint" (after explicit confirmation), "Reset to MARO standard" | |
+| Connection | Display of the API in use (live updates or polling) | |
+| Certificate | Custom certificate fingerprint (SHA-256), optional | empty |
+| Certificate | Buttons "Show certificate of the machine", "Adopt fingerprint" (only for a certificate not issued by the MARO Root CA, after explicit confirmation), "Remove custom fingerprint" | |
 | Polling and brews | Polling interval during a brew | 1 s (1–5) |
 | Polling and brews | Polling interval while awake | 2 s (2–20) |
 | Polling and brews | Polling interval while asleep (heating off) | 30 s (10–300) |
 | Polling and brews | Retry interval on faults (switched off or error) | 30 s (10–60) |
 | Polling and brews | Minimum duration of a counted brew | 5 s (3–60) |
 
+The polling intervals are only used with firmware 2.2.0 or if the machine does not deliver live updates. While live
+updates are in use, they are greyed out in the settings. The minimum duration of a counted brew always applies.
+
 The longer the polling interval while awake, the later a brew is detected and the shorter its measured duration.
 
-Notes on the behaviour of the machine (firmware 2.2.0):
+Notes on the behaviour of the machine (firmware 2.2.0 and 2.2.1):
 
 - It reports `sleeping` as soon as its heating is off, e.g. by its power management, even if the screen is still on.
 - About 30 s after the last use it changes from `idle` to `preheated` by itself (heating, screen locked), and some
   minutes later its power management switches the heating off (`sleeping`).
+- Flushing the brew group is reported as `cleaning` (observed with firmware 2.2.1).
 
 If the WLAN connection of the machine is weak, single requests may time out. The adapter tolerates up to two failed
 requests in a row and slows its polling down while the machine answers slowly. Request times are written to the debug
 log.
+
+### Live updates (firmware 2.2.1 or newer)
+
+At every start the adapter determines the API of the machine (`info.api`):
+
+| `info.api` | Meaning |
+|---|---|
+| `events` | API v1 with live updates: the machine sends status and profiles at every change, nothing is polled |
+| `v1-polling` | API v1, but the machine refuses the live updates: status and profiles are polled, live updates are tried again every 5 min |
+| `legacy` | API without version (firmware 2.2.0): status and profiles are polled |
+
+After a firmware update from 2.2.0 to 2.2.1 the adapter switches to live updates by itself. The timings follow the
+official MARO python library [maro-api](https://github.com/MARO-COFFEE/maro-python-api): a connection without any
+data for 150 s counts as broken (the machine repeats its status every 60 s), and a broken connection is reopened after
+1 s, then 2, 4 ... up to 60 s, each multiplied by a random factor between 0.5 and 1. If the connection cannot be
+reopened three times in a row, the machine counts as switched off.
 
 ### Wake-up schedule
 
@@ -129,8 +157,13 @@ overrides the state.
 |---|---|---|---|
 | `info.connection` | boolean | R | machine reachable and requests successful |
 | `info.lastError` | string | R | last error message |
-| `info.certificate` | string | R | `standard` or `custom` fingerprint in use |
+| `info.api` | string | R | API in use: `events`, `v1-polling` or `legacy` (see "Live updates") |
+| `info.certificate` | string | R | `standard` (MARO Root CA) or `custom` fingerprint |
+| `info.machineId` | string | R | ID of the machine (firmware 2.2.1 or newer) |
+| `info.appVersion` | string | R | version of the app of the machine (firmware 2.2.1 or newer) |
+| `info.osVersion` | string | R | version of the operating system of the machine (firmware 2.2.1 or newer) |
 | `status.state` | string | R | status of the machine, plus `offline`, `error`, `unconfigured` set by the adapter |
+| `status.update` | string | R | firmware update of the machine: `downloading`, `ready` (installed once confirmed at the machine), `installing`, empty if none (firmware 2.2.1 or newer) |
 | `status.awake` | boolean | R/W | `true` = wake up/preheat, `false` = sleep (also `false` while the heating is off) |
 | `status.screenLocked` | boolean | R | screen locked (`preheating`/`preheated`): after a remote wake-up, and by the machine itself some time after the last use; unlock at the machine |
 | `profile.active` | string | R/W | active profile id, with a list of all profiles |
@@ -154,16 +187,24 @@ overrides the state.
 | everything fine | yes (green) | e.g. `idle` |
 | address or token missing | no (yellow) | `unconfigured` |
 | machine switched off or not reachable in the network | no (yellow) | `offline` |
-| token rejected, unexpected answer, certificate differs | no (yellow) | `error` |
+| token rejected, unexpected answer, certificate not trusted | no (yellow) | `error` |
 
-A differing certificate additionally creates an ioBroker notification. The API token is never sent in this case.
+A certificate that is not trusted additionally creates an ioBroker notification. The API token is never sent in this
+case.
 
 ### Security notes
 
-- The machine only offers HTTPS (TLS 1.3) with a certificate of the non-public "MARO Root CA". The adapter
-  therefore checks the certificate by its SHA-256 fingerprint and only then sends the API token.
-- The same certificate is used by all machines with firmware 2.2.0. Pinning protects against other devices in your
-  network pretending to be the machine; it does not protect against someone who has extracted the key of a machine.
+- The machine only offers HTTPS (TLS 1.3) with a certificate of the non-public "MARO Root CA" for the name
+  `maro-api`. As MARO recommends, the adapter trusts this root CA (included in the adapter, SHA-256 fingerprint
+  `51:0F:C8:5E:B6:AB:CD:26:D7:13:EA:D3:83:91:06:65:BA:75:8B:8C:43:C5:C1:28:BC:6F:A8:D5:2E:2A:58:C6`), checks the
+  certificate of the machine against it and only then sends the API token. According to MARO, the certificate of the
+  machine may change without notice; this needs no action on your side.
+- With firmware 2.2.0 all machines use the same certificate (the tested machine with 2.2.1 still uses it). The check
+  protects against other devices in your network pretending to be the machine; it does not protect against someone who
+  has extracted the key of a machine.
+- Up to version 0.3 the adapter pinned the certificate of firmware 2.2.0 by its fingerprint. At the first start of a
+  newer version this value is removed from the settings once (the instance restarts). A custom fingerprint adopted by
+  you is kept and is trusted in addition to the root CA.
 - Recommendation: put the machine into a separate IoT/guest network and only allow ioBroker to reach port 443.
 
 ### Known issues
@@ -182,19 +223,31 @@ events of your router for the machine; the cause is probably on the side of the 
 
 ### Requests to the machine
 
-All requests of an instance run strictly one after another, never in parallel, with at least 0.5 s between two
+Besides the connection for the live updates, all requests of an instance run strictly one after another, never in
+parallel, with at least 0.5 s between two
 requests and a pause of 5 s after a request that failed because the machine was not reachable. Commands of the same
 kind (wake-up/sleep, profile) replace each other while waiting: only the newest one is sent, and a command that waited
 longer than 30 s is dropped with a warning. Connections are closed properly after each request.
 
+According to MARO, wake-up, sleep and profile changes are only accepted while the machine is idle; asleep, screen
+locked and preheating count as idle. Otherwise, e.g. while brewing, steaming or cleaning, it answers "busy"
+(HTTP 409). The adapter then logs a warning, writes it to `info.lastError` and sets the state back to the real value.
+The command is not repeated, except a wake-up of the schedule (see above).
+
 ### Credits
 
-This adapter was written from scratch for ioBroker; no code was taken over. Knowledge about the local API comes from
-the OpenAPI description that the machine itself provides. Many thanks to the authors of two Home Assistant
-integrations, whose work helped a lot:
+This adapter was written for ioBroker. Knowledge about the local API comes from the OpenAPI description that the
+machine itself provides. Many thanks to:
 
-- [ressl/maro-model-1](https://github.com/ressl/maro-model-1): the certificate of firmware 2.2.0 used as the
-  pinned default fingerprint, experience with retrying requests after short connection resets, and ideas for brew
+- MARO Coffee Engineering GmbH for the official python library
+  [MARO-COFFEE/maro-python-api](https://github.com/MARO-COFFEE/maro-python-api) (MIT license): the timings of the live
+  updates and the certificate check follow it, the root CA is taken from it, and the parser for the live updates
+  (`lib/sseParser.js`) is a port of its `sse.py`, with the license notice in the file.
+
+and to the authors of two Home Assistant integrations, whose work helped a lot:
+
+- [ressl/maro-model-1](https://github.com/ressl/maro-model-1): the certificate of firmware 2.2.0 that was pinned
+  up to version 0.3, experience with retrying requests after short connection resets, and ideas for brew
   detection and morning preheating that led to the brew counter and the wake-up schedule.
 - [Zaunei/hass_integration_maro_community](https://github.com/Zaunei/hass_integration_maro_community): the
   local-only approach and the idea of letting the user confirm an unknown certificate.
@@ -204,6 +257,15 @@ integrations, whose work helped a lot:
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### 0.4.0 (2026-12-18)
+* (brewtalist) firmware 2.2.1: API v1 is used, with automatic fallback to the API of firmware 2.2.0
+* (brewtalist) firmware 2.2.1: live updates (server-sent events) instead of polling, timings as in the official MARO python library
+* (brewtalist) the certificate is verified via the MARO Root CA; a custom fingerprint is optional, the pinned standard fingerprint is removed from the settings
+* (brewtalist) new states info.api, info.machineId, info.appVersion, info.osVersion and status.update
+* (brewtalist) the settings show the API in use and grey out the polling intervals while live updates are in use
+* (brewtalist) Admin 8.0.9 or newer is required
+* (brewtalist) status texts as in the OpenAPI description of the machine
+* (brewtalist) README: use at own risk, commands only while the machine is idle, firmware 2.2.1 tested
 
 ### 0.3.5 (2026-12-16)
 * (brewtalist) German documentation added (doc/de/README.md)

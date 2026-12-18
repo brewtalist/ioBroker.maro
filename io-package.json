@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "maro",
-        "version": "0.3.5",
+        "version": "0.4.0",
         "news": {
+            "0.4.0": {
+                "en": "Firmware 2.2.1: API v1 with live updates instead of polling (fallback to firmware 2.2.0); certificate verified via the MARO Root CA; new states for API, machine info and firmware update; Admin 8.0.9 or newer required",
+                "de": "Firmware 2.2.1: API v1 mit Live-Updates statt Abfrage (Rückfall auf Firmware 2.2.0); Zertifikatsprüfung über die MARO Root CA; neue Datenpunkte für API, Maschineninfo und Firmware-Update; Admin 8.0.9 oder neuer erforderlich",
+                "ru": "Прошивка 2.2.1: API v1 с обновлениями в реальном времени вместо опроса (резервный режим для прошивки 2.2.0); сертификат проверяется через MARO Root CA; новые состояния для API, сведений о кофемашине и обновления прошивки; требуется Admin 8.0.9 или новее",
+                "pt": "Firmware 2.2.1: API v1 com atualizações em tempo real em vez de consulta (alternativa para o firmware 2.2.0); certificado verificado pela MARO Root CA; novos estados para API, informações da máquina e atualização de firmware; é necessário o Admin 8.0.9 ou mais recente",
+                "nl": "Firmware 2.2.1: API v1 met live-updates in plaats van opvragen (terugval op firmware 2.2.0); certificaat gecontroleerd via de MARO Root CA; nieuwe datapunten voor API, machine-info en firmware-update; Admin 8.0.9 of nieuwer vereist",
+                "fr": "Micrologiciel 2.2.1 : API v1 avec mises à jour en direct au lieu de l'interrogation (repli sur le micrologiciel 2.2.0) ; certificat vérifié via la MARO Root CA ; nouveaux états pour l'API, les infos de la machine et la mise à jour du micrologiciel; Admin 8.0.9 ou plus récent requis",
+                "it": "Firmware 2.2.1: API v1 con aggiornamenti in tempo reale invece dell'interrogazione (ripiego sul firmware 2.2.0); certificato verificato tramite la MARO Root CA; nuovi stati per API, informazioni sulla macchina e aggiornamento del firmware; è richiesto Admin 8.0.9 o successivo",
+                "es": "Firmware 2.2.1: API v1 con actualizaciones en vivo en lugar de consultas (alternativa para el firmware 2.2.0); certificado verificado mediante la MARO Root CA; nuevos estados para la API, la información de la máquina y la actualización del firmware; se requiere Admin 8.0.9 o posterior",
+                "pl": "Oprogramowanie 2.2.1: API v1 z aktualizacjami na żywo zamiast odpytywania (tryb zapasowy dla oprogramowania 2.2.0); certyfikat sprawdzany przez MARO Root CA; nowe stany dla API, informacji o ekspresie i aktualizacji oprogramowania; wymagany Admin 8.0.9 lub nowszy",
+                "uk": "Прошивка 2.2.1: API v1 з оновленнями в реальному часі замість опитування (резервний режим для прошивки 2.2.0); сертифікат перевіряється через MARO Root CA; нові стани для API, відомостей про кавомашину та оновлення прошивки; потрібен Admin 8.0.9 або новіший",
+                "zh-cn": "固件 2.2.1：使用 API v1 实时更新代替轮询（可回退到固件 2.2.0）；通过 MARO Root CA 验证证书；新增 API、咖啡机信息和固件更新状态；需要 Admin 8.0.9 或更高版本"
+            },
             "0.3.5": {
                 "en": "German documentation added; README updated (tested versions, fixed IP address, wake-up schedule)",
                 "de": "Deutsche Dokumentation hinzugefügt; README aktualisiert (getestete Versionen, feste IP-Adresse, Weckzeiten)",
@@ -143,7 +156,7 @@
         ],
         "globalDependencies": [
             {
-                "admin": ">=7.6.20"
+                "admin": ">=8.0.9"
             }
         ],
         "messagebox": true,
@@ -156,7 +169,7 @@
         "host": "",
         "token": "",
         "port": 443,
-        "certFingerprint": "65:7B:DD:8D:FC:77:53:1A:E9:A4:9C:7D:C5:AC:60:1F:F2:02:36:31:64:85:E9:83:3E:72:46:15:87:A6:42:2E",
+        "certFingerprint": "",
         "certCustomSince": "",
         "pollBrewSec": 1,
         "pollAwakeSec": 2,
@@ -205,30 +218,30 @@
                 {
                     "category": "certificateMismatch",
                     "name": {
-                        "en": "Certificate of the machine differs",
-                        "de": "Zertifikat der Maschine weicht ab",
-                        "ru": "Сертификат кофемашины отличается",
-                        "pt": "O certificado da máquina é diferente",
-                        "nl": "Certificaat van de machine wijkt af",
-                        "fr": "Le certificat de la machine diffère",
-                        "it": "Il certificato della macchina è diverso",
-                        "es": "El certificado de la máquina es diferente",
-                        "pl": "Certyfikat ekspresu jest inny",
-                        "uk": "Сертифікат кавомашини відрізняється",
-                        "zh-cn": "咖啡机的证书不一致"
+                        "en": "Certificate of the machine not trusted",
+                        "de": "Zertifikat der Maschine nicht vertrauenswürdig",
+                        "ru": "Сертификат кофемашины не является доверенным",
+                        "pt": "Certificado da máquina não confiável",
+                        "nl": "Certificaat van de machine niet vertrouwd",
+                        "fr": "Certificat de la machine non approuvé",
+                        "it": "Certificato della macchina non attendibile",
+                        "es": "Certificado de la máquina no fiable",
+                        "pl": "Certyfikat ekspresu niezaufany",
+                        "uk": "Сертифікат кавомашини не є довіреним",
+                        "zh-cn": "咖啡机的证书不受信任"
                     },
                     "description": {
-                        "en": "The machine presented a certificate that does not match the configured fingerprint. The API token was not sent. Check the instance settings (tab \"Certificate\").",
-                        "de": "Die Maschine hat ein Zertifikat vorgelegt, das nicht zum eingestellten Fingerprint passt. Der API-Token wurde nicht gesendet. Bitte die Instanz-Einstellungen prüfen (Reiter \"Zertifikat\").",
-                        "ru": "Кофемашина предъявила сертификат, который не совпадает с настроенным отпечатком. API-токен не был отправлен. Проверьте настройки экземпляра (вкладка \"Сертификат\").",
-                        "pt": "A máquina apresentou um certificado que não corresponde à impressão digital configurada. O token da API não foi enviado. Verifique as configurações da instância (aba \"Certificado\").",
-                        "nl": "De machine presenteerde een certificaat dat niet overeenkomt met de ingestelde vingerafdruk. De API-token is niet verzonden. Controleer de instantie-instellingen (tabblad \"Certificaat\").",
-                        "fr": "La machine a présenté un certificat qui ne correspond pas à l'empreinte configurée. Le jeton API n'a pas été envoyé. Vérifiez les paramètres de l'instance (onglet \"Certificat\").",
-                        "it": "La macchina ha presentato un certificato che non corrisponde all'impronta configurata. Il token API non è stato inviato. Controllare le impostazioni dell'istanza (scheda \"Certificato\").",
-                        "es": "La máquina presentó un certificado que no coincide con la huella digital configurada. El token de API no se envió. Compruebe la configuración de la instancia (pestaña \"Certificado\").",
-                        "pl": "Ekspres przedstawił certyfikat, który nie pasuje do skonfigurowanego odcisku. Token API nie został wysłany. Sprawdź ustawienia instancji (karta \"Certyfikat\").",
-                        "uk": "Кавомашина надала сертифікат, який не збігається з налаштованим відбитком. API-токен не було надіслано. Перевірте налаштування екземпляра (вкладка \"Сертифікат\").",
-                        "zh-cn": "咖啡机提供的证书与配置的指纹不一致。API 令牌未发送。请检查实例设置（“证书”选项卡）。"
+                        "en": "The machine presented a certificate that is not issued by the MARO Root CA and does not match a custom fingerprint. The API token was not sent. Check the instance settings (tab \"Certificate\").",
+                        "de": "Die Maschine hat ein Zertifikat vorgelegt, das nicht von der MARO Root CA ausgestellt ist und keinem eigenen Fingerprint entspricht. Der API-Token wurde nicht gesendet. Prüfe die Einstellungen der Instanz (Reiter „Zertifikat“).",
+                        "ru": "Кофемашина предъявила сертификат, который не выдан MARO Root CA и не совпадает с собственным отпечатком. API-токен не был отправлен. Проверьте настройки экземпляра (вкладка «Сертификат»).",
+                        "pt": "A máquina apresentou um certificado que não foi emitido pela MARO Root CA e não corresponde a uma impressão digital própria. O token da API não foi enviado. Verifique as configurações da instância (aba \"Certificado\").",
+                        "nl": "De machine heeft een certificaat getoond dat niet door de MARO Root CA is uitgegeven en niet overeenkomt met een eigen vingerafdruk. De API-token is niet verzonden. Controleer de instellingen van de instantie (tabblad \"Certificaat\").",
+                        "fr": "La machine a présenté un certificat qui n'est pas émis par la MARO Root CA et ne correspond à aucune empreinte personnalisée. Le jeton API n'a pas été envoyé. Vérifiez les paramètres de l'instance (onglet « Certificat »).",
+                        "it": "La macchina ha presentato un certificato non emesso dalla MARO Root CA e non corrispondente a un'impronta personalizzata. Il token API non è stato inviato. Controllare le impostazioni dell'istanza (scheda \"Certificato\").",
+                        "es": "La máquina presentó un certificado que no ha emitido la MARO Root CA y que no coincide con una huella digital propia. El token de API no se envió. Revise la configuración de la instancia (pestaña \"Certificado\").",
+                        "pl": "Ekspres przedstawił certyfikat, który nie został wystawiony przez MARO Root CA i nie odpowiada własnemu odciskowi. Token API nie został wysłany. Sprawdź ustawienia instancji (karta „Certyfikat”).",
+                        "uk": "Кавомашина надала сертифікат, який не виданий MARO Root CA і не відповідає власному відбитку. API-токен не було надіслано. Перевірте налаштування екземпляра (вкладка «Сертифікат»).",
+                        "zh-cn": "咖啡机提供的证书不是由 MARO Root CA 签发的，也与自定义指纹不符。未发送 API 令牌。请检查实例设置（“证书”选项卡）。"
                     },
                     "severity": "alert",
                     "regex": [],
