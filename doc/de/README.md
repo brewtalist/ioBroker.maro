@@ -14,25 +14,32 @@ der MARO-Cloud und eine Internetverbindung werden (vorerst) nicht genutzt.
 > **Haftungsausschluss:** Dies ist ein inoffizielles Community-Projekt. Es steht in keiner Verbindung zur
 > MARO Coffee Engineering GmbH und wird von ihr weder unterstützt noch empfohlen. „MARO“ und „Model 1“ sind Namen
 > ihres jeweiligen Inhabers und werden nur verwendet, um zu beschreiben, mit welchem Gerät dieser Adapter arbeitet.
+>
+> Die Nutzung erfolgt auf eigene Verantwortung. Der Adapter wurde nach bestem Wissen sorgfältig entwickelt und getestet
+> und verwendet nur die dokumentierte lokale API der Maschine. Er wird jedoch ohne jede Gewährleistung bereitgestellt
+> (siehe [Lizenz](../../README.md#license)). Soweit gesetzlich zulässig, übernimmt der Autor keine Haftung für Schäden
+> an der Maschine, an anderen Geräten oder Daten sowie für sonstige Folgen der Nutzung.
 
 ### Was der Adapter kann
 
-- Den Status der Maschine lesen (Abfragezyklus ist schneller während eines Bezugs)
+- Den Status der Maschine lesen: Ab Firmware 2.2.1 meldet die Maschine jede Änderung selbst (Live-Updates), bei
+  Firmware 2.2.0 fragt der Adapter sie ab, während eines Bezugs häufiger
 - Die Maschine aufwecken (vorheizen) und schlafen legen
 - Das Bezugsprofil für den nächsten Bezug auswählen
 - Bezüge erkennen: Anzeige „Bezug läuft“, Beginn, Dauer und ein Zähler
 - Weckzeiten: heizt die Maschine zu festen Zeiten aus dem Standby vor, hält sie auf Wunsch 10–60 Minuten warm und legt
   sie danach wieder schlafen
 - „Ausgeschaltet“, „Fehler“ und „nicht konfiguriert“ erkennen
-- Das TLS-Zertifikat der Maschine anhand eines hinterlegten SHA-256-Fingerprints prüfen, **bevor** der API-Token
-  (dein Zugangsschlüssel) gesendet wird
+- Das TLS-Zertifikat der Maschine gegen die MARO Root CA prüfen, **bevor** der API-Token (dein Zugangsschlüssel)
+  gesendet wird
 
 Was die lokale API **nicht** bietet: die Maschine einschalten, einen Bezug starten, Rezepte oder Temperaturen ändern
 oder Shot-Daten lesen.
 
 ### Voraussetzungen
 
-- MARO Model 1 mit Firmware 2.2.0 oder neuer
+- MARO Model 1 mit Firmware 2.2.0 oder neuer (Live-Updates ab 2.2.1)
+- ioBroker Admin 8.0.9 oder neuer
 - Der API-Token der Maschine. Hostname bzw. IPv4-Adresse und deinen persönlichen API-Token zeigt die Maschine unter
   „System Einstellungen/System Info/API-Token“ an.
 - Die Maschine muss **am Gerät eingeschaltet** sein. Der Adapter kann sie zwar aus dem Schlaf wecken, aber nicht
@@ -48,7 +55,7 @@ oder Shot-Daten lesen.
 
 | Komponente | Version |
 |---|---|
-| MARO Model 1 Firmware | 2.2.0 |
+| MARO Model 1 Firmware | 2.2.0, 2.2.1 |
 | js-controller | 7.2.5 |
 | Admin | 8.3.15 |
 | Node.js | 24.24.0 |
@@ -61,27 +68,48 @@ oder Shot-Daten lesen.
 | Verbindung | Port (HTTPS) | 443 |
 | Verbindung | API-Token, Pflichtfeld (verschlüsselt gespeichert) | – |
 | Verbindung | Knopf „Verbindung testen“ (liest Status und Profile) | |
-| Zertifikat | Zertifikat-Fingerprint (SHA-256) | bekannter Wert der Firmware 2.2.0 |
-| Zertifikat | Knöpfe „Zertifikat der Maschine anzeigen“, „Fingerprint übernehmen“ (nach ausdrücklicher Bestätigung), „Auf MARO-Standard zurücksetzen“ | |
+| Verbindung | Anzeige der verwendeten API (Live-Updates oder Abfrage) | |
+| Zertifikat | Eigener Zertifikat-Fingerprint (SHA-256), optional | leer |
+| Zertifikat | Knöpfe „Zertifikat der Maschine anzeigen“, „Fingerprint übernehmen“ (nur für ein Zertifikat, das nicht von der MARO Root CA ausgestellt ist, nach ausdrücklicher Bestätigung), „Eigenen Fingerprint entfernen“ | |
 | Abfrage und Bezug | Abfragetakt während eines Bezugs | 1 s (1–5) |
 | Abfrage und Bezug | Abfragetakt, wenn die Maschine wach ist | 2 s (2–20) |
 | Abfrage und Bezug | Abfragetakt, wenn die Maschine schläft (Heizung aus) | 30 s (10–300) |
 | Abfrage und Bezug | Nachprüfung bei Störung (ausgeschaltet oder Fehler) | 30 s (10–60) |
 | Abfrage und Bezug | Mindestdauer für einen gezählten Bezug | 5 s (3–60) |
 
+Die Abfragetakte gelten nur bei Firmware 2.2.0 oder wenn die Maschine keine Live-Updates liefert. Solange Live-Updates
+verwendet werden, sind sie in den Einstellungen ausgegraut. Die Mindestdauer für einen gezählten Bezug gilt immer.
+
 Je größer der Abfragetakt im wachen Zustand, desto später wird ein Bezug erkannt und desto kürzer fällt die gemessene
 Dauer aus.
 
-Hinweise zum Verhalten der Maschine (Firmware 2.2.0):
+Hinweise zum Verhalten der Maschine (Firmware 2.2.0 und 2.2.1):
 
 - Sie meldet `sleeping`, sobald ihre Heizung aus ist, zum Beispiel durch ihr Energiemanagement, auch wenn das Display
   noch an ist.
 - Etwa 30 s nach der letzten Benutzung wechselt sie von selbst von `idle` zu `preheated` (Heizung an, Display gesperrt).
   Einige Minuten später schaltet ihr Energiemanagement die Heizung ab (`sleeping`).
+- Das Spülen der Brühgruppe meldet sie als `cleaning` (beobachtet mit Firmware 2.2.1).
 
 Ist die WLAN-Verbindung der Maschine schwach, können einzelne Anfragen in eine Zeitüberschreitung laufen. Der Adapter
 toleriert bis zu zwei fehlgeschlagene Anfragen in Folge und fragt langsamer ab, solange die Maschine langsam antwortet.
 Die Antwortzeiten stehen im Debug-Log.
+
+### Live-Updates (Firmware 2.2.1 oder neuer)
+
+Bei jedem Start ermittelt der Adapter die API der Maschine (`info.api`):
+
+| `info.api` | Bedeutung |
+|---|---|
+| `events` | API v1 mit Live-Updates: Die Maschine sendet Status und Profile bei jeder Änderung, es wird nichts abgefragt |
+| `v1-polling` | API v1, aber die Maschine verweigert die Live-Updates: Status und Profile werden abgefragt, Live-Updates werden alle 5 Minuten erneut versucht |
+| `legacy` | API ohne Version (Firmware 2.2.0): Status und Profile werden abgefragt |
+
+Nach einem Firmware-Update von 2.2.0 auf 2.2.1 wechselt der Adapter von selbst auf Live-Updates. Die Zeiten folgen der
+offiziellen Python-Bibliothek von MARO [maro-api](https://github.com/MARO-COFFEE/maro-python-api): Eine Verbindung, über
+die 150 s lang keine Daten kommen, gilt als unterbrochen (die Maschine wiederholt ihren Status alle 60 s). Eine
+unterbrochene Verbindung wird nach 1 s neu aufgebaut, dann nach 2, 4 … bis 60 s, jeweils mit einem Zufallsfaktor
+zwischen 0,5 und 1. Lässt sich die Verbindung dreimal in Folge nicht aufbauen, gilt die Maschine als ausgeschaltet.
 
 ### Weckzeiten
 
@@ -129,8 +157,13 @@ in den Einstellungen geändert, überschreibt er den Datenpunkt.
 |---|---|---|---|
 | `info.connection` | boolean | R | Maschine erreichbar und Anfragen erfolgreich |
 | `info.lastError` | string | R | letzte Fehlermeldung |
-| `info.certificate` | string | R | verwendeter Fingerprint: `standard` oder `custom` |
+| `info.api` | string | R | verwendete API: `events`, `v1-polling` oder `legacy` (siehe „Live-Updates“) |
+| `info.certificate` | string | R | `standard` (MARO Root CA) oder `custom` (eigener Fingerprint) |
+| `info.machineId` | string | R | ID der Maschine (Firmware 2.2.1 oder neuer) |
+| `info.appVersion` | string | R | Version der App der Maschine (Firmware 2.2.1 oder neuer) |
+| `info.osVersion` | string | R | Version des Betriebssystems der Maschine (Firmware 2.2.1 oder neuer) |
 | `status.state` | string | R | Status der Maschine, dazu `offline`, `error` und `unconfigured` vom Adapter |
+| `status.update` | string | R | Firmware-Update der Maschine: `downloading`, `ready` (wird installiert, sobald an der Maschine zugestimmt wird), `installing`, leer wenn keins (Firmware 2.2.1 oder neuer) |
 | `status.awake` | boolean | R/W | `true` = wecken/vorheizen, `false` = schlafen (auch `false`, solange die Heizung aus ist) |
 | `status.screenLocked` | boolean | R | Display gesperrt (`preheating`/`preheated`): nach einem Wecken aus der Ferne und von der Maschine selbst einige Zeit nach der letzten Benutzung; Entsperren an der Maschine |
 | `profile.active` | string | R/W | ID des aktiven Profils, mit einer Liste aller Profile |
@@ -154,18 +187,24 @@ in den Einstellungen geändert, überschreibt er den Datenpunkt.
 | alles in Ordnung | ja (grün) | z. B. `idle` |
 | Adresse oder Token fehlt | nein (gelb) | `unconfigured` |
 | Maschine ausgeschaltet oder im Netzwerk nicht erreichbar | nein (gelb) | `offline` |
-| Token abgelehnt, unerwartete Antwort, abweichendes Zertifikat | nein (gelb) | `error` |
+| Token abgelehnt, unerwartete Antwort, Zertifikat nicht vertrauenswürdig | nein (gelb) | `error` |
 
-Ein abweichendes Zertifikat erzeugt zusätzlich eine ioBroker-Benachrichtigung. Der API-Token wird in diesem Fall nie
-gesendet.
+Ein nicht vertrauenswürdiges Zertifikat erzeugt zusätzlich eine ioBroker-Benachrichtigung. Der API-Token wird in diesem
+Fall nie gesendet.
 
 ### Hinweise zur Sicherheit
 
-- Die Maschine bietet nur HTTPS (TLS 1.3) mit einem Zertifikat der nicht öffentlichen „MARO Root CA“. Der Adapter
-  prüft das Zertifikat deshalb anhand seines SHA-256-Fingerprints und sendet erst danach den API-Token.
-- Alle Maschinen mit Firmware 2.2.0 verwenden dasselbe Zertifikat. Die Prüfung schützt davor, dass sich andere Geräte in
-  deinem Netzwerk als die Maschine ausgeben. Sie schützt nicht vor jemandem, der den Schlüssel einer Maschine
-  ausgelesen hat.
+- Die Maschine bietet nur HTTPS (TLS 1.3) mit einem Zertifikat der nicht öffentlichen „MARO Root CA“ für den Namen
+  `maro-api`. Wie von MARO empfohlen, vertraut der Adapter dieser Root CA (im Adapter enthalten, SHA-256-Fingerprint
+  `51:0F:C8:5E:B6:AB:CD:26:D7:13:EA:D3:83:91:06:65:BA:75:8B:8C:43:C5:C1:28:BC:6F:A8:D5:2E:2A:58:C6`), prüft das
+  Zertifikat der Maschine dagegen und sendet erst danach den API-Token. Laut MARO kann sich das Zertifikat der
+  Maschine ohne Ankündigung ändern; du musst dann nichts tun.
+- Mit Firmware 2.2.0 verwenden alle Maschinen dasselbe Zertifikat (die getestete Maschine mit 2.2.1 verwendet es
+  weiterhin). Die Prüfung schützt davor, dass sich andere Geräte in deinem Netzwerk als die Maschine ausgeben. Sie
+  schützt nicht vor jemandem, der den Schlüssel einer Maschine ausgelesen hat.
+- Bis Version 0.3 hat der Adapter das Zertifikat der Firmware 2.2.0 anhand seines Fingerprints geprüft. Beim ersten
+  Start einer neueren Version wird dieser Wert einmalig aus den Einstellungen entfernt (die Instanz startet dabei neu).
+  Ein von dir übernommener eigener Fingerprint bleibt erhalten und gilt zusätzlich zur Root CA.
 - Empfehlung: Bring die Maschine in ein eigenes IoT- oder Gastnetz und erlaube nur ioBroker den Zugriff auf Port 443.
 
 ### Bekannte Probleme
@@ -184,20 +223,32 @@ Ereignissen deines Routers zur Maschine nach. Die Ursache liegt vermutlich bei d
 
 ### Anfragen an die Maschine
 
-Alle Anfragen einer Instanz laufen streng nacheinander, nie gleichzeitig. Zwischen zwei Anfragen liegen mindestens
+Abgesehen von der Verbindung für die Live-Updates laufen alle Anfragen einer Instanz streng nacheinander, nie
+gleichzeitig. Zwischen zwei Anfragen liegen mindestens
 0,5 s, nach einer Anfrage, die an einer nicht erreichbaren Maschine gescheitert ist, 5 s Pause. Befehle derselben Art
 (wecken/schlafen, Profil) ersetzen sich gegenseitig, solange sie warten: Nur der neueste wird gesendet, und ein Befehl,
 der länger als 30 s gewartet hat, wird mit einer Warnung verworfen. Verbindungen werden nach jeder Anfrage sauber
 geschlossen.
 
+Wecken, Schlafen und Profilwechsel nimmt die Maschine laut MARO nur an, wenn sie bereit ist. Schlafend, mit gesperrtem
+Display und beim Vorheizen gilt sie als bereit. Sonst, etwa beim Bezug, Dampf oder Spülen, antwortet sie mit „busy“
+(HTTP 409). Der Adapter schreibt dann eine Warnung ins Log und nach `info.lastError` und setzt den Datenpunkt auf den
+tatsächlichen Wert zurück. Der Befehl wird nicht wiederholt, außer beim Wecken durch den Zeitplan (siehe oben).
+
 ### Danksagung
 
-Dieser Adapter wurde von Grund auf für ioBroker geschrieben, es wurde kein Code übernommen. Das Wissen über die lokale
-API stammt aus der OpenAPI-Beschreibung, die die Maschine selbst bereitstellt. Vielen Dank an die Autoren zweier
-Home-Assistant-Integrationen, deren Arbeit sehr geholfen hat:
+Dieser Adapter wurde für ioBroker geschrieben. Das Wissen über die lokale API stammt aus der OpenAPI-Beschreibung, die
+die Maschine selbst bereitstellt. Vielen Dank an:
 
-- [ressl/maro-model-1](https://github.com/ressl/maro-model-1): das Zertifikat der Firmware 2.2.0 als hinterlegter
-  Standard-Fingerprint, Erfahrungen mit dem Wiederholen von Anfragen nach kurzen Verbindungsabbrüchen sowie Ideen zur
+- die MARO Coffee Engineering GmbH für die offizielle Python-Bibliothek
+  [MARO-COFFEE/maro-python-api](https://github.com/MARO-COFFEE/maro-python-api) (MIT-Lizenz): Die Zeiten der
+  Live-Updates und die Zertifikatsprüfung folgen ihr, die Root CA stammt aus ihr, und der Parser für die Live-Updates
+  (`lib/sseParser.js`) ist eine Portierung ihrer `sse.py`, mit dem Lizenzhinweis in der Datei.
+
+sowie an die Autoren zweier Home-Assistant-Integrationen, deren Arbeit sehr geholfen hat:
+
+- [ressl/maro-model-1](https://github.com/ressl/maro-model-1): das Zertifikat der Firmware 2.2.0, das bis Version 0.3
+  hinterlegt war, Erfahrungen mit dem Wiederholen von Anfragen nach kurzen Verbindungsabbrüchen sowie Ideen zur
   Bezugserkennung und zum morgendlichen Vorheizen, aus denen der Bezugszähler und die Weckzeiten entstanden sind.
 - [Zaunei/hass_integration_maro_community](https://github.com/Zaunei/hass_integration_maro_community): der rein lokale
   Ansatz und die Idee, ein unbekanntes Zertifikat vom Benutzer bestätigen zu lassen.

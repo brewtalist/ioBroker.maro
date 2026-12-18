@@ -1,8 +1,9 @@
 'use strict';
 
 /**
- * Simulated MARO Model 1 for tests: HTTPS server with TLS 1.3 and the API endpoints
- * of the OpenAPI description (status, action, profiles).
+ * Simulated MARO Model 1 for tests: HTTPS server with TLS 1.3 and the API endpoints of the OpenAPI
+ * description. api "v1" behaves like firmware 2.2.1 (/api/v1/..., live updates as server-sent events, the
+ * old paths answer 308), api "legacy" like firmware 2.2.0 (/api/status, /api/action, /api/profiles).
  */
 
 const https = require('node:https');
@@ -10,14 +11,38 @@ const crypto = require('node:crypto');
 const selfsigned = require('selfsigned');
 
 /**
- * @returns {Promise<{cert: string, key: string, fingerprint: string}>} Self-signed certificate
+ * @typedef {{cert: string, key: string, fingerprint: string}} Certificate
  */
-async function makeCertificate() {
+
+/**
+ * @returns {Promise<Certificate>} Test CA (like the MARO Root CA)
+ */
+async function makeCa() {
+    const pems = await selfsigned.generate([{ name: 'commonName', value: 'Test Root CA' }], {
+        keySize: 2048,
+        algorithm: 'sha256',
+        days: 3650,
+        extensions: [
+            { name: 'basicConstraints', cA: true, critical: true },
+            { name: 'keyUsage', keyCertSign: true, cRLSign: true, critical: true },
+        ],
+    });
+    const fingerprint = new crypto.X509Certificate(pems.cert).fingerprint256;
+    return { cert: pems.cert, key: pems.private, fingerprint };
+}
+
+/**
+ * @param {Certificate} [ca] - Issuing CA (without: self-signed)
+ * @param {string} [name] - Host name in the certificate (default maro-api)
+ * @returns {Promise<Certificate>} Certificate of the machine
+ */
+async function makeCertificate(ca, name = 'maro-api') {
     const pems = await selfsigned.generate([{ name: 'commonName', value: 'MARO Model 1 REST API' }], {
         keySize: 2048,
         algorithm: 'sha256',
         days: 3650,
-        extensions: [{ name: 'subjectAltName', altNames: [{ type: 2, value: 'maro-api' }] }],
+        extensions: [{ name: 'subjectAltName', altNames: [{ type: 2, value: name }] }],
+        ...(ca ? { ca: { cert: ca.cert, key: ca.key } } : {}),
     });
     const fingerprint = new crypto.X509Certificate(pems.cert).fingerprint256;
     return { cert: pems.cert, key: pems.private, fingerprint };
@@ -28,19 +53,33 @@ class MaroSimulator {
      * @param {object} opts - Options
      * @param {string} opts.token - Valid token
      * @param {{cert: string, key: string}} opts.certificate - Certificate of the server
+     * @param {'v1'|'legacy'} [opts.api] - Firmware behaviour (default v1)
      */
     constructor(opts) {
         this.token = opts.token;
         this.certificate = opts.certificate;
+        this.initialApi = opts.api || 'v1';
         this.port = 0;
         /** @type {import('node:https').Server | null} */
         this.server = null;
+        /** @type {Set<import('node:http').ServerResponse>} open event streams */
+        this.streams = new Set();
+        /** @type {string} */
+        this._status = 'idle';
+        /** @type {NodeJS.Timeout | undefined} */
+        this.keepAliveTimer = undefined;
         this.reset();
     }
 
     /** Restores the default behaviour */
     reset() {
+        this.closeStreams();
+        /** @type {'v1'|'legacy'} */
+        this.api = this.initialApi;
         this.status = 'idle';
+        /** @type {string | null} */
+        this.update = null;
+        this.info = { id: 'MM1-EG-0-0001', model: 'mm1', app_version: 'v2.2.1', os_version: 'v2.2.1', api_version: 1 };
         this.active = '0/0/1';
         this.profiles = [
             { id: '0/0/1', name: 'Espresso', coffee: 'Blend A', roaster: 'Roaster X', mode: 'expert' },
@@ -49,10 +88,15 @@ class MaroSimulator {
         this.delayMs = 10;
         /** @type {number | null} HTTP status forced for all requests */
         this.forceStatus = null;
+        /** @type {number | null} HTTP status for the event stream only */
+        this.eventsStatus = null;
+        /** event streams are accepted but send nothing (dead stream) */
+        this.silentStreams = false;
         this.busy = false;
         this.profilesBroken = false;
         this.authSeen = 0;
         this.requests = 0;
+        this.streamRequests = 0;
         this.concurrent = 0;
         this.maxConcurrent = 0;
         /** @type {Array<{method: string, url: string, body: string}>} */
@@ -93,6 +137,7 @@ class MaroSimulator {
     /** @returns {Promise<void>} Resolves when closed (simulates switching off) */
     stop() {
         return new Promise(resolve => {
+            this.closeStreams();
             if (!this.server) {
                 resolve();
                 return;
@@ -104,15 +149,90 @@ class MaroSimulator {
         });
     }
 
+    /** Ends all open event streams (e.g. network dropout) */
+    closeStreams() {
+        for (const res of this.streams || []) {
+            try {
+                res.destroy();
+            } catch {
+                // already closed
+            }
+        }
+        if (this.streams) {
+            this.streams.clear();
+        }
+    }
+
+    /**
+     * Sends the machine's keep-alive (the status) on every open stream every `ms`.
+     *
+     * @param {number} ms - Interval (0 = off)
+     */
+    keepAlive(ms) {
+        if (this.keepAliveTimer) {
+            clearInterval(this.keepAliveTimer);
+            this.keepAliveTimer = undefined;
+        }
+        if (ms > 0) {
+            this.keepAliveTimer = setInterval(() => this.sendStatus(), ms);
+            this.keepAliveTimer.unref();
+        }
+    }
+
+    /**
+     * @param {string} event - Event name
+     * @param {unknown} data - Data (sent as JSON)
+     */
+    broadcast(event, data) {
+        if (this.silentStreams) {
+            return;
+        }
+        for (const res of this.streams) {
+            res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+        }
+    }
+
+    /** Sends the status on all streams */
+    sendStatus() {
+        this.broadcast('status', { status: this.status, update: this.update });
+    }
+
+    /** Sends the profiles on all streams */
+    sendProfiles() {
+        this.broadcast('profiles', { active: this.active, profiles: this.profiles });
+    }
+
+    /** @returns {string} Status of the machine */
+    get status() {
+        return this._status;
+    }
+
+    /**
+     * Changes the status; like the machine, every change is reported on the open streams.
+     *
+     * @param {string} status - New status
+     */
+    set status(status) {
+        const changed = status !== this._status;
+        this._status = status;
+        if (changed && this.streams) {
+            this.sendStatus();
+        }
+    }
+
     /**
      * @param {import('node:http').IncomingMessage} req - Request
      * @param {import('node:http').ServerResponse} res - Response
      */
     async handle(req, res) {
+        const url = String(req.url);
+        const isStream = this.api === 'v1' && url === '/api/v1/events';
         this.requests++;
         this.arrivals.push(Date.now());
-        this.concurrent++;
-        this.maxConcurrent = Math.max(this.maxConcurrent, this.concurrent);
+        if (!isStream) {
+            this.concurrent++;
+            this.maxConcurrent = Math.max(this.maxConcurrent, this.concurrent);
+        }
         if (req.headers.authorization) {
             this.authSeen++;
         }
@@ -122,8 +242,10 @@ class MaroSimulator {
         });
         await new Promise(r => req.on('end', r));
         await new Promise(r => setTimeout(r, this.delayMs));
-        this.concurrent--;
-        this.log.push({ method: String(req.method), url: String(req.url), body });
+        if (!isStream) {
+            this.concurrent--;
+        }
+        this.log.push({ method: String(req.method), url, body });
 
         const send = (code, obj) => {
             res.writeHead(code, { 'Content-Type': 'application/json' });
@@ -138,15 +260,50 @@ class MaroSimulator {
             send(this.forceStatus, { error: 'forced' });
             return;
         }
+        // firmware 2.2.1: the old paths are moved without authentication
+        if (this.api === 'v1' && /^\/api\/(status|action|profiles)$/.test(url)) {
+            res.writeHead(308, { Location: url.replace('/api/', '/api/v1/'), 'Content-Length': '0' });
+            res.end();
+            return;
+        }
         if (req.headers.authorization !== `Bearer ${this.token}`) {
             send(401, { error: 'unauthorized' });
             return;
         }
-        if (req.url === '/api/status' && req.method === 'GET') {
-            send(200, { status: this.status });
+        const base = this.api === 'v1' ? '/api/v1' : '/api';
+        if (!url.startsWith(`${base}/`)) {
+            send(404, { error: 'not found' });
             return;
         }
-        if (req.url === '/api/profiles' && req.method === 'GET') {
+        const path = url.slice(base.length + 1);
+
+        if (this.api === 'v1' && path === 'info' && req.method === 'GET') {
+            send(200, this.info);
+            return;
+        }
+        if (this.api === 'v1' && path === 'events' && req.method === 'GET') {
+            this.streamRequests++;
+            if (this.eventsStatus) {
+                send(this.eventsStatus, { error: 'forced' });
+                return;
+            }
+            res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' });
+            res.flushHeaders();
+            this.streams.add(res);
+            res.on('close', () => this.streams.delete(res));
+            if (!this.silentStreams) {
+                res.write(`event: status\ndata: ${JSON.stringify({ status: this.status, update: this.update })}\n\n`);
+                res.write(
+                    `event: profiles\ndata: ${JSON.stringify({ active: this.active, profiles: this.profiles })}\n\n`,
+                );
+            }
+            return;
+        }
+        if (path === 'status' && req.method === 'GET') {
+            send(200, this.api === 'v1' ? { status: this.status, update: this.update } : { status: this.status });
+            return;
+        }
+        if (path === 'profiles' && req.method === 'GET') {
             if (this.profilesBroken) {
                 send(404, { error: 'not found' });
                 return;
@@ -154,7 +311,7 @@ class MaroSimulator {
             send(200, { active: this.active, profiles: this.profiles });
             return;
         }
-        if (req.url === '/api/action' && req.method === 'POST') {
+        if (path === 'action' && req.method === 'POST') {
             if (this.busy) {
                 send(409, { error: 'busy' });
                 return;
@@ -174,10 +331,10 @@ class MaroSimulator {
                 send(400, { error: 'bad action' });
                 return;
             }
-            send(200, { status: this.status });
+            send(200, this.api === 'v1' ? { status: this.status, update: this.update } : { status: this.status });
             return;
         }
-        if (req.url === '/api/profiles' && req.method === 'POST') {
+        if (path === 'profiles' && req.method === 'POST') {
             if (this.busy) {
                 send(409, { error: 'busy' });
                 return;
@@ -195,6 +352,7 @@ class MaroSimulator {
             }
             this.active = id;
             send(200, { active: this.active, profiles: this.profiles });
+            this.sendProfiles();
             return;
         }
         send(404, { error: 'not found' });
@@ -215,4 +373,4 @@ function encryptLikeController(key, value) {
     return `$/aes-192-cbc:${iv.toString('hex')}:${encrypted.toString('hex')}`;
 }
 
-module.exports = { MaroSimulator, makeCertificate, encryptLikeController };
+module.exports = { MaroSimulator, makeCa, makeCertificate, encryptLikeController };

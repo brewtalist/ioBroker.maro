@@ -10,9 +10,10 @@ const { MaroClient, RequestQueue, normalizeFingerprint, formatFingerprint } = re
 const C = require('./lib/constants');
 const { ScheduleRunner, normalizeEntries } = require('./lib/schedule');
 const { objectName } = require('./lib/objectNames');
+const { EventStreamRunner } = require('./lib/eventStream');
 
 /**
- * Profile as delivered by /api/profiles (fields are not validated).
+ * Profile as delivered by the API (fields are not validated).
  *
  * @typedef {{id: unknown, name?: unknown, roaster?: unknown, coffee?: unknown, mode?: unknown}} Profile
  */
@@ -74,17 +75,17 @@ const TEXTS = {
         'zh-cn': '指纹无效（需要 64 个十六进制字符）。',
     },
     testOk: {
-        en: 'Connected. Status: {status}, {count} profiles, certificate matches.',
-        de: 'Verbunden. Status: {status}, {count} Profile, Zertifikat stimmt.',
-        ru: 'Подключено. Статус: {status}, профилей: {count}, сертификат совпадает.',
-        pt: 'Conectado. Status: {status}, {count} perfis, o certificado corresponde.',
-        nl: 'Verbonden. Status: {status}, {count} profielen, certificaat komt overeen.',
-        fr: 'Connecté. État : {status}, {count} profils, le certificat correspond.',
-        it: 'Connesso. Stato: {status}, {count} profili, il certificato corrisponde.',
-        es: 'Conectado. Estado: {status}, {count} perfiles, el certificado coincide.',
-        pl: 'Połączono. Stan: {status}, profile: {count}, certyfikat zgodny.',
-        uk: 'Підключено. Стан: {status}, профілів: {count}, сертифікат збігається.',
-        'zh-cn': '已连接。状态：{status}，{count} 个配置文件，证书一致。',
+        en: 'Connected ({api}). Status: {status}, {count} profiles, certificate: {cert}.',
+        de: 'Verbunden ({api}). Status: {status}, {count} Profile, Zertifikat: {cert}.',
+        ru: 'Подключено ({api}). Статус: {status}, профилей: {count}, сертификат: {cert}.',
+        pt: 'Conectado ({api}). Status: {status}, {count} perfis, certificado: {cert}.',
+        nl: 'Verbonden ({api}). Status: {status}, {count} profielen, certificaat: {cert}.',
+        fr: 'Connecté ({api}). État : {status}, {count} profils, certificat : {cert}.',
+        it: 'Connesso ({api}). Stato: {status}, {count} profili, certificato: {cert}.',
+        es: 'Conectado ({api}). Estado: {status}, {count} perfiles, certificado: {cert}.',
+        pl: 'Połączono ({api}). Stan: {status}, profile: {count}, certyfikat: {cert}.',
+        uk: 'Підключено ({api}). Стан: {status}, профілів: {count}, сертифікат: {cert}.',
+        'zh-cn': '已连接（{api}）。状态：{status}，{count} 个配置文件，证书：{cert}。',
     },
     testFailed: {
         en: 'Connection test failed: {error}',
@@ -113,18 +114,18 @@ const TEXTS = {
         'zh-cn': '无法访问咖啡机（已关机或地址错误？）：{error}',
     },
     certInfo: {
-        en: 'Fingerprint: {fingerprint}\nSubject: {subject}\nIssuer: {issuer}\nValid from: {validFrom}\nValid to: {validTo}\nNames: {altNames}\nCompared with the entered fingerprint: {compare}',
-        de: 'Fingerprint: {fingerprint}\nInhaber: {subject}\nAussteller: {issuer}\nGültig ab: {validFrom}\nGültig bis: {validTo}\nNamen: {altNames}\nVergleich mit dem eingetragenen Fingerprint: {compare}',
-        ru: 'Отпечаток: {fingerprint}\nВладелец: {subject}\nИздатель: {issuer}\nДействителен с: {validFrom}\nДействителен до: {validTo}\nИмена: {altNames}\nСравнение с введённым отпечатком: {compare}',
-        pt: 'Impressão digital: {fingerprint}\nTitular: {subject}\nEmissor: {issuer}\nVálido de: {validFrom}\nVálido até: {validTo}\nNomes: {altNames}\nComparado com a impressão digital inserida: {compare}',
-        nl: 'Vingerafdruk: {fingerprint}\nHouder: {subject}\nUitgever: {issuer}\nGeldig vanaf: {validFrom}\nGeldig tot: {validTo}\nNamen: {altNames}\nVergeleken met de ingevoerde vingerafdruk: {compare}',
-        fr: "Empreinte : {fingerprint}\nTitulaire : {subject}\nÉmetteur : {issuer}\nValide du : {validFrom}\nValide jusqu'au : {validTo}\nNoms : {altNames}\nComparaison avec l'empreinte saisie : {compare}",
-        it: "Impronta: {fingerprint}\nTitolare: {subject}\nEmittente: {issuer}\nValido dal: {validFrom}\nValido fino al: {validTo}\nNomi: {altNames}\nConfronto con l'impronta inserita: {compare}",
-        es: 'Huella digital: {fingerprint}\nTitular: {subject}\nEmisor: {issuer}\nVálido desde: {validFrom}\nVálido hasta: {validTo}\nNombres: {altNames}\nComparación con la huella digital introducida: {compare}',
-        pl: 'Odcisk: {fingerprint}\nWłaściciel: {subject}\nWystawca: {issuer}\nWażny od: {validFrom}\nWażny do: {validTo}\nNazwy: {altNames}\nPorównanie z wprowadzonym odciskiem: {compare}',
-        uk: 'Відбиток: {fingerprint}\nВласник: {subject}\nВидавець: {issuer}\nДійсний з: {validFrom}\nДійсний до: {validTo}\nІмена: {altNames}\nПорівняння з введеним відбитком: {compare}',
+        en: 'Fingerprint: {fingerprint}\nSubject: {subject}\nIssuer: {issuer}\nValid from: {validFrom}\nValid to: {validTo}\nNames: {altNames}\nIssued by the MARO Root CA: {rootCa}\nCustom fingerprint: {compare}',
+        de: 'Fingerprint: {fingerprint}\nInhaber: {subject}\nAussteller: {issuer}\nGültig ab: {validFrom}\nGültig bis: {validTo}\nNamen: {altNames}\nAusgestellt von der MARO Root CA: {rootCa}\nEigener Fingerprint: {compare}',
+        ru: 'Отпечаток: {fingerprint}\nВладелец: {subject}\nИздатель: {issuer}\nДействителен с: {validFrom}\nДействителен до: {validTo}\nИмена: {altNames}\nВыдан MARO Root CA: {rootCa}\nСобственный отпечаток: {compare}',
+        pt: 'Impressão digital: {fingerprint}\nTitular: {subject}\nEmissor: {issuer}\nVálido de: {validFrom}\nVálido até: {validTo}\nNomes: {altNames}\nEmitido pela MARO Root CA: {rootCa}\nImpressão digital própria: {compare}',
+        nl: 'Vingerafdruk: {fingerprint}\nHouder: {subject}\nUitgever: {issuer}\nGeldig vanaf: {validFrom}\nGeldig tot: {validTo}\nNamen: {altNames}\nUitgegeven door de MARO Root CA: {rootCa}\nEigen vingerafdruk: {compare}',
+        fr: "Empreinte : {fingerprint}\nTitulaire : {subject}\nÉmetteur : {issuer}\nValide du : {validFrom}\nValide jusqu'au : {validTo}\nNoms : {altNames}\nÉmis par la MARO Root CA : {rootCa}\nEmpreinte personnalisée : {compare}",
+        it: 'Impronta: {fingerprint}\nTitolare: {subject}\nEmittente: {issuer}\nValido dal: {validFrom}\nValido fino al: {validTo}\nNomi: {altNames}\nEmesso dalla MARO Root CA: {rootCa}\nImpronta personalizzata: {compare}',
+        es: 'Huella digital: {fingerprint}\nTitular: {subject}\nEmisor: {issuer}\nVálido desde: {validFrom}\nVálido hasta: {validTo}\nNombres: {altNames}\nEmitido por la MARO Root CA: {rootCa}\nHuella digital propia: {compare}',
+        pl: 'Odcisk: {fingerprint}\nWłaściciel: {subject}\nWystawca: {issuer}\nWażny od: {validFrom}\nWażny do: {validTo}\nNazwy: {altNames}\nWystawiony przez MARO Root CA: {rootCa}\nWłasny odcisk: {compare}',
+        uk: 'Відбиток: {fingerprint}\nВласник: {subject}\nВидавець: {issuer}\nДійсний з: {validFrom}\nДійсний до: {validTo}\nІмена: {altNames}\nВиданий MARO Root CA: {rootCa}\nВласний відбиток: {compare}',
         'zh-cn':
-            '指纹：{fingerprint}\n持有者：{subject}\n颁发者：{issuer}\n有效期自：{validFrom}\n有效期至：{validTo}\n名称：{altNames}\n与输入的指纹比较：{compare}',
+            '指纹：{fingerprint}\n持有者：{subject}\n颁发者：{issuer}\n有效期自：{validFrom}\n有效期至：{validTo}\n名称：{altNames}\n由 MARO Root CA 签发：{rootCa}\n自定义指纹：{compare}',
     },
     certMatches: {
         en: 'matches',
@@ -179,17 +180,17 @@ const TEXTS = {
         'zh-cn': '请先点击“显示咖啡机的证书”。',
     },
     certIsStandard: {
-        en: 'This certificate matches the MARO standard. Use "Reset to MARO standard" instead.',
-        de: 'Dieses Zertifikat entspricht dem MARO-Standard. Bitte stattdessen "Auf MARO-Standard zurücksetzen" verwenden.',
-        ru: 'Этот сертификат соответствует стандарту MARO. Используйте вместо этого «Сбросить на стандарт MARO».',
-        pt: 'Este certificado corresponde ao padrão MARO. Use "Redefinir para o padrão MARO".',
-        nl: 'Dit certificaat komt overeen met de MARO-standaard. Gebruik in plaats daarvan "Terugzetten naar MARO-standaard".',
-        fr: 'Ce certificat correspond au standard MARO. Utilisez plutôt « Rétablir le standard MARO ».',
-        it: 'Questo certificato corrisponde allo standard MARO. Usare invece "Ripristina lo standard MARO".',
-        es: 'Este certificado coincide con el estándar de MARO. Utilice en su lugar "Restablecer al estándar de MARO".',
-        pl: 'Ten certyfikat odpowiada standardowi MARO. Zamiast tego użyj „Przywróć standard MARO”.',
-        uk: 'Цей сертифікат відповідає стандарту MARO. Натомість використайте «Скинути до стандарту MARO».',
-        'zh-cn': '此证书与 MARO 标准一致。请改用“恢复为 MARO 标准”。',
+        en: 'This certificate is issued by the MARO Root CA and trusted anyway. No custom fingerprint is needed.',
+        de: 'Dieses Zertifikat ist von der MARO Root CA ausgestellt und wird ohnehin vertraut. Ein eigener Fingerprint ist nicht nötig.',
+        ru: 'Этот сертификат выдан MARO Root CA и считается доверенным в любом случае. Собственный отпечаток не нужен.',
+        pt: 'Este certificado é emitido pela MARO Root CA e já é confiável. Não é necessária uma impressão digital própria.',
+        nl: 'Dit certificaat is uitgegeven door de MARO Root CA en wordt sowieso vertrouwd. Een eigen vingerafdruk is niet nodig.',
+        fr: "Ce certificat est émis par la MARO Root CA et est de toute façon approuvé. Aucune empreinte personnalisée n'est nécessaire.",
+        it: "Questo certificato è emesso dalla MARO Root CA ed è comunque attendibile. Non serve un'impronta personalizzata.",
+        es: 'Este certificado está emitido por la MARO Root CA y ya es de confianza. No se necesita una huella digital propia.',
+        pl: 'Ten certyfikat jest wystawiony przez MARO Root CA i jest zaufany. Własny odcisk nie jest potrzebny.',
+        uk: 'Цей сертифікат виданий MARO Root CA і вважається довіреним у будь-якому разі. Власний відбиток не потрібен.',
+        'zh-cn': '此证书由 MARO Root CA 签发，本来就受信任。无需自定义指纹。',
     },
     certAdopted: {
         en: 'Fingerprint adopted. Please save the settings.',
@@ -205,17 +206,108 @@ const TEXTS = {
         'zh-cn': '已采用指纹。请保存设置。',
     },
     certReset: {
-        en: 'MARO standard fingerprint entered. Please save the settings.',
-        de: 'MARO-Standard-Fingerprint eingetragen. Bitte die Einstellungen speichern.',
-        ru: 'Введён стандартный отпечаток MARO. Сохраните настройки.',
-        pt: 'Impressão digital padrão da MARO inserida. Salve as configurações.',
-        nl: 'MARO-standaardvingerafdruk ingevuld. Sla de instellingen op.',
-        fr: 'Empreinte standard MARO saisie. Veuillez enregistrer les paramètres.',
-        it: "Inserita l'impronta standard MARO. Salvare le impostazioni.",
-        es: 'Huella digital estándar de MARO introducida. Guarde la configuración.',
-        pl: 'Wprowadzono standardowy odcisk MARO. Zapisz ustawienia.',
-        uk: 'Введено стандартний відбиток MARO. Збережіть налаштування.',
-        'zh-cn': '已填入 MARO 标准指纹。请保存设置。',
+        en: 'Custom fingerprint removed: only certificates of the MARO Root CA are trusted. Please save the settings.',
+        de: 'Eigener Fingerprint entfernt: Es wird nur noch Zertifikaten der MARO Root CA vertraut. Bitte die Einstellungen speichern.',
+        ru: 'Собственный отпечаток удалён: доверие только сертификатам MARO Root CA. Сохраните настройки.',
+        pt: 'Impressão digital própria removida: só os certificados da MARO Root CA são confiáveis. Salve as configurações.',
+        nl: 'Eigen vingerafdruk verwijderd: alleen certificaten van de MARO Root CA worden vertrouwd. Sla de instellingen op.',
+        fr: 'Empreinte personnalisée supprimée : seuls les certificats de la MARO Root CA sont approuvés. Veuillez enregistrer les paramètres.',
+        it: 'Impronta personalizzata rimossa: sono attendibili solo i certificati della MARO Root CA. Salvare le impostazioni.',
+        es: 'Huella digital propia eliminada: solo se confía en los certificados de la MARO Root CA. Guarde la configuración.',
+        pl: 'Własny odcisk usunięty: zaufane są tylko certyfikaty MARO Root CA. Zapisz ustawienia.',
+        uk: 'Власний відбиток видалено: довіряються лише сертифікати MARO Root CA. Збережіть налаштування.',
+        'zh-cn': '已删除自定义指纹：仅信任 MARO Root CA 的证书。请保存设置。',
+    },
+    apiV1: {
+        en: 'API v1 with live updates',
+        de: 'API v1 mit Live-Updates',
+        ru: 'API v1 с обновлениями в реальном времени',
+        pt: 'API v1 com atualizações em tempo real',
+        nl: 'API v1 met live-updates',
+        fr: 'API v1 avec mises à jour en direct',
+        it: 'API v1 con aggiornamenti in tempo reale',
+        es: 'API v1 con actualizaciones en vivo',
+        pl: 'API v1 z aktualizacjami na żywo',
+        uk: 'API v1 з оновленнями в реальному часі',
+        'zh-cn': 'API v1，实时更新',
+    },
+    apiLegacy: {
+        en: 'API without version, firmware 2.2.0',
+        de: 'API ohne Version, Firmware 2.2.0',
+        ru: 'API без версии, прошивка 2.2.0',
+        pt: 'API sem versão, firmware 2.2.0',
+        nl: 'API zonder versie, firmware 2.2.0',
+        fr: 'API sans version, micrologiciel 2.2.0',
+        it: 'API senza versione, firmware 2.2.0',
+        es: 'API sin versión, firmware 2.2.0',
+        pl: 'API bez wersji, oprogramowanie 2.2.0',
+        uk: 'API без версії, прошивка 2.2.0',
+        'zh-cn': '无版本 API，固件 2.2.0',
+    },
+    certViaRootCa: {
+        en: 'issued by the MARO Root CA',
+        de: 'ausgestellt von der MARO Root CA',
+        ru: 'выдан MARO Root CA',
+        pt: 'emitido pela MARO Root CA',
+        nl: 'uitgegeven door de MARO Root CA',
+        fr: 'émis par la MARO Root CA',
+        it: 'emesso dalla MARO Root CA',
+        es: 'emitido por la MARO Root CA',
+        pl: 'wystawiony przez MARO Root CA',
+        uk: 'виданий MARO Root CA',
+        'zh-cn': '由 MARO Root CA 签发',
+    },
+    certViaCustom: {
+        en: 'custom fingerprint',
+        de: 'eigener Fingerprint',
+        ru: 'собственный отпечаток',
+        pt: 'impressão digital própria',
+        nl: 'eigen vingerafdruk',
+        fr: 'empreinte personnalisée',
+        it: 'impronta personalizzata',
+        es: 'huella digital propia',
+        pl: 'własny odcisk',
+        uk: 'власний відбиток',
+        'zh-cn': '自定义指纹',
+    },
+    certYes: {
+        en: 'yes',
+        de: 'ja',
+        ru: 'да',
+        pt: 'sim',
+        nl: 'ja',
+        fr: 'oui',
+        it: 'sì',
+        es: 'sí',
+        pl: 'tak',
+        uk: 'так',
+        'zh-cn': '是',
+    },
+    certNo: {
+        en: 'NO ({reason})',
+        de: 'NEIN ({reason})',
+        ru: 'НЕТ ({reason})',
+        pt: 'NÃO ({reason})',
+        nl: 'NEE ({reason})',
+        fr: 'NON ({reason})',
+        it: 'NO ({reason})',
+        es: 'NO ({reason})',
+        pl: 'NIE ({reason})',
+        uk: 'НІ ({reason})',
+        'zh-cn': '否（{reason}）',
+    },
+    certNoCustom: {
+        en: 'none',
+        de: 'keiner',
+        ru: 'нет',
+        pt: 'nenhuma',
+        nl: 'geen',
+        fr: 'aucune',
+        it: 'nessuna',
+        es: 'ninguna',
+        pl: 'brak',
+        uk: 'немає',
+        'zh-cn': '无',
     },
 };
 
@@ -325,6 +417,28 @@ class Maro extends utils.Adapter {
         /** @type {ioBroker.Interval | undefined} */
         this.scheduleTimer = undefined;
 
+        /** @type {'events'|'v1-polling'|'legacy'|null} how the adapter talks to the machine (state info.api) */
+        this.apiMode = null;
+        /** status and profiles are polled (firmware 2.2.0, or live updates not available) */
+        this.polling = false;
+        /** @type {EventStreamRunner | null} live updates (API v1) */
+        this.stream = null;
+        /** the API of the machine is being determined */
+        this.detecting = false;
+        this.connectFailures = 0;
+        /** @type {ioBroker.Timeout | undefined} next attempt to determine the API */
+        this.connectTimer = undefined;
+        /** @type {ioBroker.Timeout | undefined} next attempt to use live updates while polling */
+        this.streamRetryTimer = undefined;
+        /** events are processed one after another */
+        this.eventChain = Promise.resolve();
+        /** @type {Set<string>} names of unknown events already logged */
+        this.unknownEvents = new Set();
+        /** @type {string | null} last value of status.update */
+        this.updateValue = null;
+        /** @type {string} app version of the machine, '' if unknown */
+        this.appVersion = '';
+
         this.on('ready', this.onReady.bind(this));
         this.on('stateChange', this.onStateChange.bind(this));
         this.on('message', this.onMessage.bind(this));
@@ -369,8 +483,34 @@ class Maro extends utils.Adapter {
         this.awakeValue = awakeState ? !!awakeState.val : null;
         await this.setChanged('brew.running', false);
 
-        const custom = this.settings.fingerprint !== normalizeFingerprint(C.DEFAULT_FINGERPRINT);
-        await this.setChanged('info.certificate', custom ? 'custom' : 'standard');
+        // Up to 0.3.x the certificate of firmware 2.2 was pinned by default. It is issued by the MARO Root CA,
+        // which is verified now, so this value no longer counts as a custom fingerprint.
+        if (this.settings.fingerprint === normalizeFingerprint(C.DEFAULT_FINGERPRINT)) {
+            this.settings.fingerprint = '';
+            // remove it from the settings once, so the dialog does not show it as custom fingerprint;
+            // js-controller restarts the instance after the change
+            try {
+                await this.extendForeignObjectAsync(`system.adapter.${this.namespace}`, {
+                    native: { certFingerprint: '', certCustomSince: '' },
+                });
+                this.log.info(
+                    'Settings migrated: the certificate is verified via the MARO Root CA now, the pinned standard fingerprint was removed. The instance restarts.',
+                );
+                return;
+            } catch (err) {
+                this.log.warn(
+                    `Could not remove the standard fingerprint from the settings: ${err instanceof Error ? err.message : String(err)}`,
+                );
+            }
+        }
+        if (
+            !this.settings.fingerprint &&
+            String(cfg.certFingerprint || '').trim() &&
+            !normalizeFingerprint(cfg.certFingerprint)
+        ) {
+            this.log.warn('Custom certificate fingerprint invalid (64 hex characters expected), ignored.');
+        }
+        const custom = !!this.settings.fingerprint;
 
         if (!this.settings.host || !this.settings.token) {
             this.mode = 'unconfigured';
@@ -383,12 +523,10 @@ class Maro extends utils.Adapter {
             await this.setChanged('status.state', C.STATUS_UNCONFIGURED);
             return;
         }
-        if (!this.settings.fingerprint) {
-            this.log.warn('Certificate fingerprint invalid or empty, using the MARO standard fingerprint.');
-            this.settings.fingerprint = normalizeFingerprint(C.DEFAULT_FINGERPRINT);
-            await this.setChanged('info.certificate', 'standard');
-        } else if (custom) {
-            this.log.info(`Using a custom certificate fingerprint: ${formatFingerprint(this.settings.fingerprint)}`);
+        if (custom) {
+            this.log.info(
+                `Certificates of the MARO Root CA and the custom fingerprint ${formatFingerprint(this.settings.fingerprint)} are trusted.`,
+            );
         }
 
         this.client = this.createClient(
@@ -398,23 +536,31 @@ class Maro extends utils.Adapter {
             this.settings.fingerprint,
         );
 
-        // First contact
+        await this.connect();
+        if (this.stopping) {
+            return;
+        }
+        await this.setupSchedule();
+    }
+
+    // ------------------------------------------------------------------ API version and live updates
+
+    /**
+     * Determines which API the machine serves and starts the matching way of updating: live updates with
+     * API v1 (firmware 2.2.1 or newer), polling with firmware 2.2.0. While the machine cannot be reached,
+     * this is repeated with growing delay (1 s to 60 s, as the reconnects of the live updates).
+     */
+    async connect() {
+        if (!this.client || this.stopping || this.detecting) {
+            return;
+        }
+        this.detecting = true;
+        this.stopUpdates();
+        let det;
         try {
-            const res = await this.client.getStatus();
-            if (this.stopping) {
-                return;
-            }
-            if (!(await this.applyStatus(res.status))) {
-                throw Object.assign(new Error('Answer without status value'), { kind: 'protocol' });
-            }
-            this.lastKnownStatus = this.lastStatus;
-            await this.setChanged('info.connection', true);
-            await this.setStateAsync('info.lastError', '', true);
-            const lines = await this.updateProfiles();
-            this.log.info(
-                `Connected to ${this.settings.host}, status ${this.lastStatus}${lines ? `, ${lines.length} profiles` : ''}`,
-            );
+            det = await this.client.detectApi();
         } catch (err) {
+            this.detecting = false;
             if (this.stopping) {
                 return;
             }
@@ -422,15 +568,329 @@ class Maro extends utils.Adapter {
                 this.failCount = C.FIXED.toleratedFailures;
                 await this.goOffline(err);
             } else {
-                await this.goError('Status', err);
+                await this.goError('Connection', err);
             }
+            this.scheduleConnect(err.kind !== 'unreachable');
+            return;
         }
+        this.detecting = false;
+        this.connectFailures = 0;
         if (this.stopping) {
             return;
         }
+        if (det.api === 'v1') {
+            await this.applyInfo(det.info);
+            await this.setApiMode('events');
+            this.startStream();
+        } else {
+            await this.applyInfo(null);
+            await this.setApiMode('legacy');
+            await this.startPolling();
+        }
+    }
+
+    /**
+     * Next attempt to determine the API.
+     *
+     * @param {boolean} slow - Use the maximum delay (the machine answers, but refuses the requests)
+     */
+    scheduleConnect(slow) {
+        if (this.stopping || this.connectTimer) {
+            return;
+        }
+        const { reconnectMinMs, reconnectMaxMs } = C.FIXED;
+        const base = slow ? reconnectMaxMs : Math.min(reconnectMaxMs, reconnectMinMs * 2 ** this.connectFailures);
+        this.connectFailures++;
+        const delay = Math.round(base * (0.5 + 0.5 * Math.random()));
+        this.connectTimer = this.setTimeout(() => {
+            this.connectTimer = undefined;
+            void this.connect().catch(e => this.logUnexpected('Connection', e));
+        }, delay);
+    }
+
+    /**
+     * Checks the API of the machine again, e.g. after a firmware update.
+     *
+     * @param {string} reason - Reason for the log
+     */
+    async reconnect(reason) {
+        if (this.stopping || this.detecting) {
+            return;
+        }
+        this.log.info(`${reason}: checking the API of the machine again.`);
+        await this.connect();
+    }
+
+    /**
+     * @param {'events'|'v1-polling'|'legacy'} mode - How the adapter talks to the machine
+     */
+    async setApiMode(mode) {
+        if (mode !== this.apiMode) {
+            const txt = {
+                events: 'API v1: live updates of the machine are used, no polling.',
+                'v1-polling': 'API v1 without live updates: status and profiles are polled.',
+                legacy: 'API without version (firmware 2.2.0): status and profiles are polled.',
+            };
+            this.log.info(txt[mode]);
+        }
+        this.apiMode = mode;
+        await this.setChanged('info.api', mode);
+    }
+
+    /** Stops polling, live updates and pending attempts */
+    stopUpdates() {
+        this.stopPolling();
+        if (this.stream) {
+            this.stream.stop();
+        }
+        if (this.streamRetryTimer) {
+            this.clearTimeout(this.streamRetryTimer);
+            this.streamRetryTimer = undefined;
+        }
+        if (this.connectTimer) {
+            this.clearTimeout(this.connectTimer);
+            this.connectTimer = undefined;
+        }
+    }
+
+    /** Starts polling: first status and profiles at once, then by the configured intervals */
+    async startPolling() {
+        this.polling = true;
+        await this.updateStatus();
+        if (this.stopping || !this.polling) {
+            return;
+        }
+        if (this.mode === 'ok') {
+            const lines = await this.updateProfiles();
+            this.log.info(
+                `Connected to ${this.settings.host}, status ${this.lastStatus}${lines ? `, ${lines.length} profiles` : ''}`,
+            );
+        }
         this.scheduleStatus();
         this.scheduleProfiles();
-        await this.setupSchedule();
+    }
+
+    stopPolling() {
+        this.polling = false;
+        if (this.statusTimer) {
+            this.clearTimeout(this.statusTimer);
+            this.statusTimer = undefined;
+        }
+        if (this.profilesTimer) {
+            this.clearTimeout(this.profilesTimer);
+            this.profilesTimer = undefined;
+        }
+    }
+
+    /** Opens the live updates (API v1) and keeps them open */
+    startStream() {
+        if (!this.client || this.stopping) {
+            return;
+        }
+        if (!this.stream) {
+            this.stream = new EventStreamRunner({
+                open: handlers => /** @type {MaroClient} */ (this.client).openEventStream(handlers),
+                timers: this.timerFns,
+                minDelayMs: C.FIXED.reconnectMinMs,
+                maxDelayMs: C.FIXED.reconnectMaxMs,
+                onConnected: () => this.queueEvent(() => this.onStreamConnected()),
+                onEvent: ev => this.queueEvent(() => this.onStreamEvent(ev)),
+                onEnd: (err, wasConnected) => this.onStreamEnd(err, wasConnected),
+            });
+        }
+        this.stream.start();
+    }
+
+    /**
+     * Events are processed strictly one after another.
+     *
+     * @param {() => Promise<void>} fn - Work
+     */
+    queueEvent(fn) {
+        this.eventChain = this.eventChain
+            .then(() => (this.stopping ? undefined : fn()))
+            .catch(e => this.logUnexpected('Events', e));
+    }
+
+    async onStreamConnected() {
+        if (this.apiMode === 'v1-polling') {
+            this.stopPolling();
+            if (this.streamRetryTimer) {
+                this.clearTimeout(this.streamRetryTimer);
+                this.streamRetryTimer = undefined;
+            }
+            await this.setApiMode('events');
+        }
+        this.log.debug('Live updates connected');
+        // the firmware may have changed (e.g. after an update): read the versions again
+        await this.refreshInfo();
+    }
+
+    /**
+     * @param {import('./lib/sseParser').ServerSentEvent} ev - Event of the machine
+     */
+    async onStreamEvent(ev) {
+        if (ev.event !== 'status' && ev.event !== 'profiles') {
+            // the API demands that clients ignore unknown events
+            if (!this.unknownEvents.has(ev.event)) {
+                this.unknownEvents.add(ev.event);
+                this.log.debug(`Unknown event "${ev.event}" ignored`);
+            }
+            return;
+        }
+        let data;
+        try {
+            data = JSON.parse(ev.data);
+        } catch {
+            await this.warnOnce('Events', `invalid data in event "${ev.event}"`);
+            return;
+        }
+        if (ev.event === 'status') {
+            if (!(await this.applyStatus(data && data.status))) {
+                await this.warnOnce('Events', 'status event without status value');
+                return;
+            }
+            await this.applyUpdate(data.update);
+            await this.markOk();
+        } else {
+            await this.applyProfiles(data);
+            if (this.lastWarn.Profiles) {
+                delete this.lastWarn.Profiles;
+                this.log.info('Profiles readable again.');
+            }
+        }
+        if (this.lastWarn.Events) {
+            delete this.lastWarn.Events;
+        }
+    }
+
+    /**
+     * The live updates ended; decides how to go on (as the MARO python library: reconnect with growing
+     * delay; token or certificate rejected: retry slowly; live updates refused: poll meanwhile).
+     *
+     * @param {import('./lib/maroClient').MaroError} err - Reason
+     * @param {boolean} wasConnected - Events had arrived on this stream
+     * @returns {'retry'|'slow'|'stop'} How to go on
+     */
+    onStreamEnd(err, wasConnected) {
+        if (this.stopping || err.kind === 'stopped') {
+            return 'stop';
+        }
+        if (err.kind === 'unreachable') {
+            if (this.apiMode === 'v1-polling') {
+                // a retry while polling failed: keep polling
+                this.queueEvent(async () => this.scheduleStreamRetry());
+                return 'stop';
+            }
+            this.queueEvent(async () => {
+                this.failCount++;
+                if (this.mode !== 'offline') {
+                    this.log.debug(
+                        `Live updates ${wasConnected ? 'interrupted' : 'not connected'} (${this.failCount}/${C.FIXED.toleratedFailures}): ${err.message}`,
+                    );
+                }
+                // only after several failures, so a single WLAN dropout does not flip the state
+                if (this.failCount >= C.FIXED.toleratedFailures) {
+                    await this.goOffline(err);
+                }
+            });
+            return 'retry';
+        }
+        if (err.kind === 'auth' || err.kind === 'certificate') {
+            this.queueEvent(() => this.goError('Events', err));
+            return 'slow';
+        }
+        if (err.kind === 'moved') {
+            this.queueEvent(() => this.reconnect(`Live updates moved (${err.message})`));
+            return 'stop';
+        }
+        // the machine answers, but refuses the live updates: poll meanwhile
+        this.queueEvent(() => this.fallbackToPolling(err));
+        return 'stop';
+    }
+
+    /**
+     * Live updates not available although the machine answers: poll with API v1 and retry every 5 min.
+     *
+     * @param {Error} err - Reason
+     */
+    async fallbackToPolling(err) {
+        if (this.stopping) {
+            return;
+        }
+        if (this.apiMode !== 'v1-polling') {
+            this.log.warn(
+                `Live updates not available (${err.message}): polling until they work again (retry every ${C.FIXED.streamRetryMs / 60000} min).`,
+            );
+            await this.setApiMode('v1-polling');
+            await this.startPolling();
+        }
+        this.scheduleStreamRetry();
+    }
+
+    scheduleStreamRetry() {
+        if (this.stopping || this.streamRetryTimer || this.apiMode !== 'v1-polling') {
+            return;
+        }
+        this.streamRetryTimer = this.setTimeout(() => {
+            this.streamRetryTimer = undefined;
+            if (!this.stopping && this.apiMode === 'v1-polling') {
+                this.startStream();
+            }
+        }, C.FIXED.streamRetryMs);
+    }
+
+    /** Reads the machine info (API v1) again; failures are only logged */
+    async refreshInfo() {
+        if (!this.client || this.stopping || this.apiMode === 'legacy') {
+            return;
+        }
+        try {
+            const info = await this.client.getInfo();
+            if (!this.stopping) {
+                await this.applyInfo(info);
+            }
+        } catch (err) {
+            if (!this.stopping) {
+                this.log.debug(`Machine info not readable: ${err.message}`);
+            }
+        }
+    }
+
+    /**
+     * @param {Record<string, unknown> | null} info - Answer of /api/v1/info, null with firmware 2.2.0
+     */
+    async applyInfo(info) {
+        const txt = v => (typeof v === 'string' ? v.trim() : '');
+        const app = txt(info && info.app_version);
+        const os = txt(info && info.os_version);
+        if (info && app && app !== this.appVersion) {
+            this.log.info(`Machine ${txt(info.id) || '?'}: app ${app}, OS ${os || '?'}`);
+        }
+        this.appVersion = app;
+        await this.setChanged('info.machineId', txt(info && info.id));
+        await this.setChanged('info.appVersion', app);
+        await this.setChanged('info.osVersion', os);
+    }
+
+    /**
+     * @param {unknown} raw - "update" of the status (API v1): downloading, ready, installing or null
+     */
+    async applyUpdate(raw) {
+        const val = typeof raw === 'string' ? raw.trim() : '';
+        if (val !== this.updateValue) {
+            if (val === 'ready') {
+                this.log.info(
+                    'A firmware update is ready on the machine; it is installed once confirmed at the machine.',
+                );
+            } else if (val === 'installing') {
+                this.log.info('A firmware update is being installed on the machine.');
+            } else if (val && !C.UPDATE_STATES.includes(val)) {
+                this.log.debug(`Unknown update state "${val}"`);
+            }
+            this.updateValue = val;
+        }
+        await this.setChanged('status.update', val);
     }
 
     // ------------------------------------------------------------------ wake-up schedule
@@ -535,12 +995,7 @@ class Maro extends utils.Adapter {
     onUnload(callback) {
         try {
             this.stopping = true;
-            if (this.statusTimer) {
-                this.clearTimeout(this.statusTimer);
-            }
-            if (this.profilesTimer) {
-                this.clearTimeout(this.profilesTimer);
-            }
+            this.stopUpdates();
             if (this.scheduleTimer) {
                 this.clearInterval(this.scheduleTimer);
             }
@@ -568,7 +1023,7 @@ class Maro extends utils.Adapter {
      * @param {string} host - Host
      * @param {number} port - Port
      * @param {string} token - Token
-     * @param {string} fingerprint - Fingerprint
+     * @param {string} fingerprint - Custom fingerprint ('' = only certificates of the MARO Root CA)
      * @returns {MaroClient} Client sharing the request queue of this instance
      */
     createClient(host, port, token, fingerprint) {
@@ -578,6 +1033,7 @@ class Maro extends utils.Adapter {
             token,
             fingerprint,
             timeoutMs: C.FIXED.timeoutMs,
+            streamReadTimeoutMs: C.FIXED.streamReadTimeoutMs,
             retryDelayMs: C.FIXED.retryDelayMs,
             queue: this.queue,
             timers: this.timerFns,
@@ -643,7 +1099,52 @@ class Maro extends utils.Adapter {
                     read: true,
                     write: false,
                     def: 'standard',
-                    states: { standard: 'standard', custom: 'custom' },
+                    states: { standard: 'MARO Root CA', custom: 'custom fingerprint' },
+                },
+            ],
+            [
+                'info.api',
+                {
+                    name: objectName('info.api'),
+                    type: 'string',
+                    role: 'text',
+                    read: true,
+                    write: false,
+                    def: '',
+                    states: C.API_MODE_LABELS,
+                },
+            ],
+            [
+                'info.machineId',
+                {
+                    name: objectName('info.machineId'),
+                    type: 'string',
+                    role: 'info.name',
+                    read: true,
+                    write: false,
+                    def: '',
+                },
+            ],
+            [
+                'info.appVersion',
+                {
+                    name: objectName('info.appVersion'),
+                    type: 'string',
+                    role: 'info.firmware',
+                    read: true,
+                    write: false,
+                    def: '',
+                },
+            ],
+            [
+                'info.osVersion',
+                {
+                    name: objectName('info.osVersion'),
+                    type: 'string',
+                    role: 'info.firmware',
+                    read: true,
+                    write: false,
+                    def: '',
                 },
             ],
             [
@@ -667,6 +1168,18 @@ class Maro extends utils.Adapter {
                     read: true,
                     write: true,
                     def: false,
+                },
+            ],
+            [
+                'status.update',
+                {
+                    name: objectName('status.update'),
+                    type: 'string',
+                    role: 'text',
+                    read: true,
+                    write: false,
+                    def: '',
+                    states: C.UPDATE_LABELS,
                 },
             ],
             [
@@ -848,7 +1361,7 @@ class Maro extends utils.Adapter {
     // ------------------------------------------------------------------ polling
 
     scheduleStatus() {
-        if (this.stopping || this.mode === 'unconfigured') {
+        if (this.stopping || this.mode === 'unconfigured' || !this.polling) {
             return;
         }
         if (this.statusTimer) {
@@ -863,8 +1376,11 @@ class Maro extends utils.Adapter {
     }
 
     scheduleProfiles() {
-        if (this.stopping || this.mode === 'unconfigured') {
+        if (this.stopping || this.mode === 'unconfigured' || !this.polling) {
             return;
+        }
+        if (this.profilesTimer) {
+            this.clearTimeout(this.profilesTimer);
         }
         this.profilesTimer = this.setTimeout(() => {
             this.profilesTimer = undefined;
@@ -928,6 +1444,13 @@ class Maro extends utils.Adapter {
             if (this.stopping) {
                 return;
             }
+            if (this.polling && (err.kind === 'moved' || (err.kind === 'request' && err.status === 404))) {
+                // firmware updated (old paths moved) or changed: determine the API again
+                void this.reconnect(`Status request answered ${err.status}`).catch(e =>
+                    this.logUnexpected('Connection', e),
+                );
+                return;
+            }
             if (err.kind !== 'unreachable') {
                 await this.goError('Status', err);
                 return;
@@ -951,6 +1474,9 @@ class Maro extends utils.Adapter {
             await this.goError('Status', new Error('Answer without status value'));
             return;
         }
+        if (this.apiMode !== 'legacy') {
+            await this.applyUpdate(res.update);
+        }
         await this.markOk();
     }
 
@@ -961,6 +1487,10 @@ class Maro extends utils.Adapter {
         this.failCount = 0;
         this.lastKnownStatus = this.lastStatus;
         await this.setChanged('info.connection', true);
+        await this.setChanged(
+            'info.certificate',
+            this.client && this.client.lastTrustVia === 'custom' ? 'custom' : 'standard',
+        );
         let back = false;
         if (this.mode === 'offline') {
             const min = Math.round((Date.now() - this.offlineSince) / 60000);
@@ -974,8 +1504,8 @@ class Maro extends utils.Adapter {
         }
         this.mode = 'ok';
         delete this.lastWarn.Status;
-        if (back) {
-            // profiles may have changed meanwhile
+        if (back && this.polling) {
+            // profiles may have changed meanwhile (live updates send them at connect)
             void this.updateProfiles().catch(e => this.logUnexpected('Profiles', e));
         }
     }
@@ -1000,7 +1530,8 @@ class Maro extends utils.Adapter {
                 ? 'Machine switched off'
                 : 'Machine unreachable (switched off or network problem)';
         const s = this.settings;
-        this.log.info(`${how}, retry every ${s.pollFaultMs / 1000} s (${err.message})`);
+        const retry = this.polling ? `retry every ${s.pollFaultMs / 1000} s` : 'reconnecting automatically';
+        this.log.info(`${how}, ${retry} (${err.message})`);
         await this.setChanged('info.connection', false);
         await this.setChanged('status.state', C.STATUS_OFFLINE);
         await this.writeAwake(false);
@@ -1453,7 +1984,7 @@ class Maro extends utils.Adapter {
                     break;
                 case 'resetCertificate':
                     answer = {
-                        native: { certFingerprint: C.DEFAULT_FINGERPRINT, certCustomSince: '' },
+                        native: { certFingerprint: '', certCustomSince: '' },
                         result: this.t('certReset'),
                     };
                     break;
@@ -1485,23 +2016,32 @@ class Maro extends utils.Adapter {
     async msgTestConnection(msg) {
         const { host, port } = this.dialogTarget(msg);
         const token = String(msg.token || '').trim();
-        const fingerprint = normalizeFingerprint(msg.fingerprint);
+        const rawFp = String(msg.fingerprint || '').trim();
+        const fingerprint = normalizeFingerprint(rawFp);
         if (!host) {
             return { error: this.t('missingHost') };
         }
         if (!token) {
             return { error: this.t('missingToken') };
         }
-        if (!fingerprint) {
+        if (rawFp && !fingerprint) {
             return { error: this.t('invalidFingerprint') };
         }
         const client = this.createClient(host, port, token, fingerprint);
         this.tempClients.add(client);
         try {
+            const det = await client.detectApi();
             const st = await client.getStatus();
             const pr = await client.getProfiles();
             const count = Array.isArray(pr.profiles) ? pr.profiles.length : 0;
-            return { result: this.t('testOk', { status: st.status, count }) };
+            return {
+                result: this.t('testOk', {
+                    api: this.t(det.api === 'v1' ? 'apiV1' : 'apiLegacy'),
+                    status: st.status,
+                    count,
+                    cert: this.t(client.lastTrustVia === 'custom' ? 'certViaCustom' : 'certViaRootCa'),
+                }),
+            };
         } catch (err) {
             if (err.kind === 'unreachable') {
                 return { error: this.t('unreachable', { error: err.message }) };
@@ -1528,11 +2068,15 @@ class Maro extends utils.Adapter {
             const c = await client.fetchCertificate();
             const info = this.t('certInfo', {
                 ...c,
-                compare: c.matches ? this.t('certMatches') : this.t('certDiffers'),
+                rootCa: c.rootCa ? this.t('certYes') : this.t('certNo', { reason: c.reason }),
+                compare: !client.fingerprint
+                    ? this.t('certNoCustom')
+                    : c.matches
+                      ? this.t('certMatches')
+                      : this.t('certDiffers'),
             });
-            const isDefault = normalizeFingerprint(c.fingerprint) === normalizeFingerprint(C.DEFAULT_FINGERPRINT);
             return {
-                native: { _certInfo: info, _certFp: c.fingerprint, _certIsDefault: isDefault, _certConfirm: false },
+                native: { _certInfo: info, _certFp: c.fingerprint, _certRootCa: c.rootCa, _certConfirm: false },
             };
         } catch (err) {
             return { error: this.t('certReadFailed', { error: err.message }) };
@@ -1554,7 +2098,11 @@ class Maro extends utils.Adapter {
         if (!fp) {
             return { error: this.t('certNothingToAdopt') };
         }
-        if (normalizeFingerprint(fp) === normalizeFingerprint(C.DEFAULT_FINGERPRINT)) {
+        if (
+            msg.rootCa === true ||
+            msg.rootCa === 'true' ||
+            normalizeFingerprint(fp) === normalizeFingerprint(C.DEFAULT_FINGERPRINT)
+        ) {
             return { error: this.t('certIsStandard') };
         }
         return {

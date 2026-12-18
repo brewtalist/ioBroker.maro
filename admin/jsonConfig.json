@@ -73,6 +73,73 @@
                     "lg": 4,
                     "xl": 4
                 },
+                "_apiEvents": {
+                    "type": "staticText",
+                    "text": "txtApiEvents",
+                    "dependsOnStates": {
+                        "api": ".info.api"
+                    },
+                    "hidden": "_states.api?.val !== 'events'",
+                    "style": {
+                        "color": "#2e7d32",
+                        "fontWeight": "bold"
+                    },
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_apiV1Polling": {
+                    "type": "staticText",
+                    "text": "txtApiV1Polling",
+                    "dependsOnStates": {
+                        "api": ".info.api"
+                    },
+                    "hidden": "_states.api?.val !== 'v1-polling'",
+                    "style": {
+                        "color": "#e65100",
+                        "fontWeight": "bold"
+                    },
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_apiLegacy": {
+                    "type": "staticText",
+                    "text": "txtApiLegacy",
+                    "dependsOnStates": {
+                        "api": ".info.api"
+                    },
+                    "hidden": "_states.api?.val !== 'legacy'",
+                    "style": {
+                        "fontWeight": "bold"
+                    },
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_apiUnknown": {
+                    "type": "staticText",
+                    "text": "txtApiUnknown",
+                    "dependsOnStates": {
+                        "api": ".info.api"
+                    },
+                    "hidden": "!!_states.api?.val",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
                 "_hintSwitchOn": {
                     "type": "staticText",
                     "text": "txtSwitchOn",
@@ -89,22 +156,32 @@
             "type": "panel",
             "label": "tabCertificate",
             "items": {
+                "_hintRootCa": {
+                    "type": "staticText",
+                    "text": "txtRootCa",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
                 "certFingerprint": {
                     "type": "text",
                     "label": "lblFingerprint",
                     "help": "hlpFingerprint",
-                    "validator": "(data.certFingerprint || '').toUpperCase().replace(/[^0-9A-F]/g, '').length === 64",
+                    "validator": "!(data.certFingerprint || '').trim() || (data.certFingerprint || '').toUpperCase().replace(/[^0-9A-F]/g, '').length === 64",
                     "validatorErrorText": "errFingerprint",
                     "xs": 12,
                     "sm": 12,
                     "md": 12,
                     "lg": 10,
-                    "xl": 10
+                    "xl": 10,
+                    "newLine": true
                 },
                 "_hintCustom": {
                     "type": "staticText",
                     "text": "txtCustomCert",
-                    "hidden": "(data.certFingerprint || '').toUpperCase().replace(/[^0-9A-F]/g, '') === '657BDD8DFC77531AE9A49C7DC5AC601FF20236316485E9833E72461587A6422E'",
+                    "hidden": "!(data.certFingerprint || '').trim()",
                     "style": {
                         "color": "#e65100",
                         "fontWeight": "bold"
@@ -120,7 +197,7 @@
                     "type": "text",
                     "label": "lblCustomSince",
                     "readOnly": true,
-                    "hidden": "(data.certFingerprint || '').toUpperCase().replace(/[^0-9A-F]/g, '') === '657BDD8DFC77531AE9A49C7DC5AC601FF20236316485E9833E72461587A6422E'",
+                    "hidden": "!(data.certFingerprint || '').trim()",
                     "newLine": true,
                     "xs": 12,
                     "sm": 6,
@@ -134,7 +211,7 @@
                     "label": "btnReset",
                     "useNative": true,
                     "variant": "outlined",
-                    "hidden": "(data.certFingerprint || '').toUpperCase().replace(/[^0-9A-F]/g, '') === '657BDD8DFC77531AE9A49C7DC5AC601FF20236316485E9833E72461587A6422E'",
+                    "hidden": "!(data.certFingerprint || '').trim()",
                     "xs": 12,
                     "sm": 6,
                     "md": 4,
@@ -188,7 +265,7 @@
                 "_certIsStandard": {
                     "type": "staticText",
                     "text": "txtCertIsDefault",
-                    "hidden": "!data._certFp || !data._certIsDefault",
+                    "hidden": "!data._certFp || !data._certRootCa",
                     "style": {
                         "color": "#2e7d32",
                         "fontWeight": "bold"
@@ -203,7 +280,7 @@
                 "_certNotStandard": {
                     "type": "staticText",
                     "text": "txtCertNotDefault",
-                    "hidden": "!data._certFp || !!data._certIsDefault",
+                    "hidden": "!data._certFp || !!data._certRootCa",
                     "style": {
                         "color": "#e65100",
                         "fontWeight": "bold"
@@ -218,24 +295,23 @@
                 "_certConfirm": {
                     "type": "checkbox",
                     "label": "lblConfirm",
-                    "hidden": "!data._certFp",
+                    "hidden": "!data._certFp || !!data._certRootCa",
                     "newLine": true,
                     "xs": 12,
                     "sm": 12,
                     "md": 12,
                     "lg": 12,
-                    "xl": 12,
-                    "disabled": "!!data._certIsDefault"
+                    "xl": 12
                 },
                 "_adoptCertificate": {
                     "type": "sendTo",
                     "command": "adoptCertificate",
                     "label": "btnAdopt",
-                    "jsonData": "{\"fingerprint\": \"${data._certFp}\", \"confirmed\": \"${data._certConfirm}\"}",
+                    "jsonData": "{\"fingerprint\": \"${data._certFp}\", \"confirmed\": \"${data._certConfirm}\", \"rootCa\": \"${data._certRootCa}\"}",
                     "useNative": true,
                     "variant": "contained",
-                    "hidden": "!data._certFp",
-                    "disabled": "!data._certConfirm || !!data._certIsDefault",
+                    "hidden": "!data._certFp || !!data._certRootCa",
+                    "disabled": "!data._certConfirm",
                     "newLine": true,
                     "xs": 12,
                     "sm": 12,
@@ -249,6 +325,23 @@
             "type": "panel",
             "label": "tabPolling",
             "items": {
+                "_pollEvents": {
+                    "type": "staticText",
+                    "text": "txtPollEvents",
+                    "dependsOnStates": {
+                        "api": ".info.api"
+                    },
+                    "hidden": "_states.api?.val !== 'events'",
+                    "style": {
+                        "color": "#2e7d32",
+                        "fontWeight": "bold"
+                    },
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
                 "pollBrewSec": {
                     "type": "number",
                     "label": "lblPollBrew",
@@ -261,7 +354,12 @@
                     "sm": 6,
                     "md": 4,
                     "lg": 3,
-                    "xl": 3
+                    "xl": 3,
+                    "dependsOnStates": {
+                        "api": ".info.api"
+                    },
+                    "disabled": "_states.api?.val === 'events'",
+                    "newLine": true
                 },
                 "pollAwakeSec": {
                     "type": "number",
@@ -276,7 +374,11 @@
                     "sm": 6,
                     "md": 4,
                     "lg": 3,
-                    "xl": 3
+                    "xl": 3,
+                    "dependsOnStates": {
+                        "api": ".info.api"
+                    },
+                    "disabled": "_states.api?.val === 'events'"
                 },
                 "pollSleepSec": {
                     "type": "number",
@@ -291,7 +393,11 @@
                     "sm": 6,
                     "md": 4,
                     "lg": 3,
-                    "xl": 3
+                    "xl": 3,
+                    "dependsOnStates": {
+                        "api": ".info.api"
+                    },
+                    "disabled": "_states.api?.val === 'events'"
                 },
                 "pollFaultSec": {
                     "type": "number",
@@ -306,7 +412,11 @@
                     "sm": 6,
                     "md": 4,
                     "lg": 3,
-                    "xl": 3
+                    "xl": 3,
+                    "dependsOnStates": {
+                        "api": ".info.api"
+                    },
+                    "disabled": "_states.api?.val === 'events'"
                 },
                 "minBrewSec": {
                     "type": "number",
@@ -457,10 +567,7 @@
                             "width": "16%",
                             "default": "06:30:00",
                             "format": "HH:mm",
-                            "views": [
-                                "hours",
-                                "minutes"
-                            ],
+                            "views": ["hours", "minutes"],
                             "timeSteps": {
                                 "hours": 1,
                                 "minutes": 1

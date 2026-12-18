@@ -104,6 +104,12 @@ tests.integration(path.join(__dirname, '..'), {
                 expect((await st('status.awake')).val).to.equal(true);
                 expect((await st('status.screenLocked')).val).to.equal(false);
                 expect((await st('info.certificate')).val).to.equal('custom');
+                expect((await st('info.api')).val).to.equal('events');
+                expect((await st('info.machineId')).val).to.equal('MM1-EG-0-0001');
+                expect((await st('info.appVersion')).val).to.equal('v2.2.1');
+                expect((await st('info.osVersion')).val).to.equal('v2.2.1');
+                expect((await st('status.update')).val).to.equal('');
+                expect(sim.streams.size).to.equal(1);
                 const obj = await harness.objects.getObjectAsync(`${NS}.profile.active`);
                 expect(obj.common.states).to.deep.equal({
                     '0/0/1': 'Roaster X · Blend A: Espresso',
@@ -119,21 +125,26 @@ tests.integration(path.join(__dirname, '..'), {
                 this.timeout(10000);
                 expect((await st('info.certificate')).q).to.equal(0);
                 expect((await st('status.state')).q).to.equal(0);
-                expect(harness.hasLog(/GET \/api\/status: HTTP 200 in \d+ ms/, 'debug')).to.equal(true);
+                expect(harness.hasLog(/GET \/api\/v1\/info: HTTP 200 in \d+ ms/, 'debug')).to.equal(true);
+                expect(harness.hasLog(/API v1: live updates of the machine are used/, 'info')).to.equal(true);
             });
 
-            it('slows polling down on slow answers and returns to normal', async function () {
-                this.timeout(90000);
-                harness.clearLogs();
-                sim.delayMs = 2500;
-                await waitFor(
-                    async () => harness.hasLog(/polling slowed down by factor 2/, 'debug'),
-                    20000,
-                    'slowed down',
-                );
-                sim.delayMs = 10;
-                await waitFor(async () => harness.hasLog(/polling back to normal/, 'debug'), 60000, 'back to normal');
+            it('receives live updates and does not poll', async function () {
+                this.timeout(30000);
+                const polls = () => sim.log.filter(l => l.url === '/api/v1/status').length;
+                const before = polls();
+                await sleep(6000);
+                expect(polls()).to.equal(before);
+                sim.update = 'ready';
+                sim.sendStatus();
+                await waitFor(async () => (await st('status.update')).val === 'ready', 5000, 'update ready');
+                await waitFor(async () => harness.hasLog(/firmware update is ready/, 'info'), 5000, 'log line');
+                sim.update = null;
+                sim.broadcast('something-new', { x: 1 }); // unknown events are ignored
+                sim.sendStatus();
+                await waitFor(async () => (await st('status.update')).val === '', 5000, 'no update');
                 expect((await st('info.connection')).val).to.equal(true);
+                expect(harness.getLogs('warn')).to.have.length(0);
             });
 
             it('puts the machine to sleep and wakes it up (screen locked)', async function () {
@@ -164,10 +175,9 @@ tests.integration(path.join(__dirname, '..'), {
                     10000,
                     'preheated, acknowledged, screen locked',
                 );
-                expect(sim.log.filter(l => l.url === '/api/action').map(l => JSON.parse(l.body).action)).to.deep.equal([
-                    'sleep',
-                    'preheat',
-                ]);
+                expect(
+                    sim.log.filter(l => l.url === '/api/v1/action').map(l => JSON.parse(l.body).action),
+                ).to.deep.equal(['sleep', 'preheat']);
             });
 
             it('acknowledges a repeated command with the same value', async function () {
@@ -209,11 +219,8 @@ tests.integration(path.join(__dirname, '..'), {
                 this.timeout(30000);
                 const before = Number((await st('brew.count')).val || 0);
                 sim.status = 'brewing';
-                await waitFor(async () => (await st('brew.running')).val === true, 6000, 'brew running');
-                const requestsAtStart = sim.requests;
+                await waitFor(async () => (await st('brew.running')).val === true, 3000, 'brew running');
                 await sleep(5000);
-                // polled about every second while brewing
-                expect(sim.requests - requestsAtStart).to.be.within(3, 6);
                 sim.status = 'idle';
                 await waitFor(async () => (await st('brew.running')).val === false, 6000, 'brew finished');
                 // brew.count is written last, a few ms after brew.running
@@ -240,9 +247,10 @@ tests.integration(path.join(__dirname, '..'), {
             });
 
             it('reports a rejected token as "error" (not offline) and recovers', async function () {
-                this.timeout(60000);
+                this.timeout(120000);
                 harness.clearLogs();
                 sim.token = 'CHANGED';
+                sim.closeStreams(); // the open stream stays authorized, so the machine has to end it
                 await waitFor(async () => (await st('status.state')).val === 'error', 15000, 'status error');
                 expect((await st('info.connection')).val).to.equal(false);
                 expect((await st('status.awake')).val).to.equal(true); // unchanged
@@ -251,25 +259,27 @@ tests.integration(path.join(__dirname, '..'), {
                 expect(harness.getLogs('warn').filter(l => /401/.test(l.message))).to.have.length(1);
                 expect(harness.hasLog(/switched off/)).to.equal(false);
                 sim.token = TOKEN;
+                // after an authentication error the next attempt follows after 30 to 60 s
                 // info.connection is written a few ms after status.state
                 await waitFor(
                     async () => (await st('status.state')).val === 'idle' && (await st('info.connection')).val === true,
-                    15000,
+                    70000,
                     'recovered',
                 );
             });
 
             it('ignores commands while in error state', async function () {
-                this.timeout(30000);
+                this.timeout(120000);
                 sim.token = 'CHANGED';
+                sim.closeStreams();
                 await waitFor(async () => (await st('status.state')).val === 'error', 15000, 'status error');
-                const actions = sim.log.filter(l => l.url === '/api/action').length;
+                const actions = sim.log.filter(l => l.url === '/api/v1/action').length;
                 await write('status.awake', false);
                 await waitFor(async () => (await st('status.awake')).ack === true, 8000, 'ack');
                 expect((await st('status.awake')).val).to.equal(true);
-                expect(sim.log.filter(l => l.url === '/api/action').length).to.equal(actions);
+                expect(sim.log.filter(l => l.url === '/api/v1/action').length).to.equal(actions);
                 sim.token = TOKEN;
-                await waitFor(async () => (await st('status.state')).val === 'idle', 15000, 'recovered');
+                await waitFor(async () => (await st('status.state')).val === 'idle', 70000, 'recovered');
             });
 
             it('detects a switched-off machine and its return', async function () {
@@ -337,14 +347,24 @@ tests.integration(path.join(__dirname, '..'), {
                 expect(shown.native._certFp.replace(/:/g, '')).to.equal(good.fingerprint.replace(/:/g, ''));
                 expect(shown.native._certInfo).to.match(/MARO Model 1 REST API/);
                 expect(shown.native._certConfirm).to.equal(false);
-                expect(shown.native._certIsDefault).to.equal(false);
+                expect(shown.native._certRootCa).to.equal(false);
 
                 const refused = await ask('adoptCertificate', {
                     fingerprint: shown.native._certFp,
                     confirmed: 'false',
                 });
                 expect(refused.error).to.be.a('string');
-                const adopted = await ask('adoptCertificate', { fingerprint: shown.native._certFp, confirmed: 'true' });
+                const viaCa = await ask('adoptCertificate', {
+                    fingerprint: shown.native._certFp,
+                    confirmed: 'true',
+                    rootCa: 'true',
+                });
+                expect(viaCa.error).to.be.a('string');
+                const adopted = await ask('adoptCertificate', {
+                    fingerprint: shown.native._certFp,
+                    confirmed: 'true',
+                    rootCa: 'false',
+                });
                 expect(adopted.native.certFingerprint).to.equal(shown.native._certFp);
                 expect(adopted.native.certCustomSince).to.match(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -352,7 +372,7 @@ tests.integration(path.join(__dirname, '..'), {
                 expect(standard.error).to.be.a('string');
 
                 const reset = await ask('resetCertificate', {});
-                expect(reset.native.certFingerprint).to.equal(DEFAULT_FINGERPRINT);
+                expect(reset.native.certFingerprint).to.equal('');
                 expect(reset.native.certCustomSince).to.equal('');
             });
 
@@ -362,6 +382,7 @@ tests.integration(path.join(__dirname, '..'), {
                 const requests = sim.requests;
                 await sleep(3000);
                 expect(sim.requests).to.equal(requests);
+                expect(sim.streams.size).to.equal(0);
             });
         });
 
@@ -380,7 +401,117 @@ tests.integration(path.join(__dirname, '..'), {
                     'status error',
                 );
                 expect(sim.authSeen).to.equal(0);
-                expect(harness.hasLog(/Certificate mismatch, token NOT sent/, 'warn')).to.equal(true);
+                expect(harness.hasLog(/Certificate not trusted, token NOT sent/, 'warn')).to.equal(true);
+                await harness.stopAdapter();
+            });
+        });
+
+        suite('Firmware 2.2.0 (API without version, polling)', getHarness => {
+            let harness;
+            const st = async id => (await harness.states.getStateAsync(`${NS}.${id}`)) || {};
+
+            before(async function () {
+                this.timeout(60000);
+                sim.reset();
+                sim.api = 'legacy';
+                harness = getHarness();
+                await harness.changeAdapterConfig('maro', {
+                    common: { loglevel: 'debug' },
+                    native: baseNative(),
+                });
+                await harness.startAdapterAndWait(true);
+            });
+
+            it('polls the paths without version', async function () {
+                this.timeout(20000);
+                await waitFor(async () => (await st('profile.activeName')).val === 'Espresso', 15000, 'profiles');
+                expect((await st('info.api')).val).to.equal('legacy');
+                expect((await st('info.machineId')).val).to.equal('');
+                expect(sim.streams.size).to.equal(0);
+                expect(harness.hasLog(/GET \/api\/status: HTTP 200 in \d+ ms/, 'debug')).to.equal(true);
+            });
+
+            it('slows polling down on slow answers and returns to normal', async function () {
+                this.timeout(90000);
+                harness.clearLogs();
+                sim.delayMs = 2500;
+                await waitFor(
+                    async () => harness.hasLog(/polling slowed down by factor 2/, 'debug'),
+                    20000,
+                    'slowed down',
+                );
+                sim.delayMs = 10;
+                await waitFor(async () => harness.hasLog(/polling back to normal/, 'debug'), 60000, 'back to normal');
+                expect((await st('info.connection')).val).to.equal(true);
+            });
+
+            it('polls about every second while brewing and counts the brew', async function () {
+                this.timeout(30000);
+                sim.status = 'brewing';
+                await waitFor(async () => (await st('brew.running')).val === true, 6000, 'brew running');
+                const requestsAtStart = sim.requests;
+                await sleep(5000);
+                expect(sim.requests - requestsAtStart).to.be.within(3, 6);
+                sim.status = 'idle';
+                await waitFor(async () => (await st('brew.count')).val === 1, 8000, 'brew counted');
+            });
+
+            it('switches to live updates after a firmware update to 2.2.1', async function () {
+                this.timeout(30000);
+                harness.clearLogs();
+                sim.api = 'v1';
+                await waitFor(async () => (await st('info.api')).val === 'events', 20000, 'API v1 with live updates');
+                expect((await st('info.appVersion')).val).to.equal('v2.2.1');
+                sim.status = 'sleeping';
+                await waitFor(async () => (await st('status.state')).val === 'sleeping', 5000, 'live status');
+                expect(harness.getLogs('warn')).to.have.length(0);
+                await harness.stopAdapter();
+            });
+        });
+
+        suite('Live updates refused by the machine', getHarness => {
+            it('polls API v1 instead', async function () {
+                this.timeout(60000);
+                sim.reset();
+                sim.eventsStatus = 405; // an answer below 500: not retried at once
+                const harness = getHarness();
+                await harness.changeAdapterConfig('maro', { native: baseNative() });
+                await harness.startAdapterAndWait(true);
+                const st = async id => (await harness.states.getStateAsync(`${NS}.${id}`)) || {};
+                await waitFor(async () => (await st('info.api')).val === 'v1-polling', 15000, 'polling API v1');
+                await waitFor(async () => (await st('info.connection')).val === true, 10000, 'connected');
+                sim.update = 'downloading';
+                sim.status = 'sleeping';
+                await waitFor(
+                    async () =>
+                        (await st('status.state')).val === 'sleeping' &&
+                        (await st('status.update')).val === 'downloading',
+                    10000,
+                    'polled status',
+                );
+                expect(sim.log.filter(l => l.url === '/api/v1/status').length).to.be.at.least(2);
+                expect(sim.streamRequests).to.equal(1);
+                await harness.stopAdapter();
+            });
+        });
+
+        suite('Settings of version 0.3 (standard fingerprint pinned)', getHarness => {
+            it('removes the standard fingerprint from the settings once', async function () {
+                this.timeout(30000);
+                sim.reset();
+                const harness = getHarness();
+                await harness.changeAdapterConfig('maro', {
+                    native: { ...baseNative(), certFingerprint: DEFAULT_FINGERPRINT, certCustomSince: '' },
+                });
+                await harness.startAdapterAndWait();
+                await waitFor(
+                    async () =>
+                        (await harness.objects.getObjectAsync('system.adapter.maro.0')).native.certFingerprint === '',
+                    15000,
+                    'fingerprint removed',
+                );
+                await waitFor(async () => harness.hasLog(/Settings migrated/, 'info'), 5000, 'log line');
+                expect(sim.authSeen).to.equal(0);
                 await harness.stopAdapter();
             });
         });
