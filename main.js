@@ -11,6 +11,7 @@ const C = require('./lib/constants');
 const { ScheduleRunner, normalizeEntries } = require('./lib/schedule');
 const { objectName } = require('./lib/objectNames');
 const { EventStreamRunner } = require('./lib/eventStream');
+const PS = require('./lib/powerSwitch');
 
 /**
  * Profile as delivered by the API (fields are not validated).
@@ -309,6 +310,201 @@ const TEXTS = {
         uk: 'немає',
         'zh-cn': '无',
     },
+    psNoOid: {
+        en: 'Choose the data point that switches the machine on.',
+        de: 'Wähle den Datenpunkt, der die Maschine einschaltet.',
+        ru: 'Выберите точку данных, которая включает кофемашину.',
+        pt: 'Escolha o ponto de dados que liga a máquina.',
+        nl: 'Kies het datapunt dat de machine inschakelt.',
+        fr: 'Choisissez le point de données qui allume la machine.',
+        it: 'Scegli il punto dati che accende la macchina.',
+        es: 'Elija el punto de datos que enciende la máquina.',
+        pl: 'Wybierz punkt danych, który włącza ekspres.',
+        uk: 'Виберіть точку даних, яка вмикає кавомашину.',
+        'zh-cn': '选择用于打开咖啡机的数据点。',
+    },
+    psNotFound: {
+        en: 'Data point not found.',
+        de: 'Datenpunkt nicht gefunden.',
+        ru: 'Точка данных не найдена.',
+        pt: 'Ponto de dados não encontrado.',
+        nl: 'Datapunt niet gevonden.',
+        fr: 'Point de données introuvable.',
+        it: 'Punto dati non trovato.',
+        es: 'Punto de datos no encontrado.',
+        pl: 'Nie znaleziono punktu danych.',
+        uk: 'Точку даних не знайдено.',
+        'zh-cn': '未找到数据点。',
+    },
+    psNotState: {
+        en: 'This is not a data point (state).',
+        de: 'Das ist kein Datenpunkt (State).',
+        ru: 'Это не точка данных (state).',
+        pt: 'Isto não é um ponto de dados (state).',
+        nl: 'Dit is geen datapunt (state).',
+        fr: "Ce n'est pas un point de données (state).",
+        it: 'Questo non è un punto dati (state).',
+        es: 'Esto no es un punto de datos (state).',
+        pl: 'To nie jest punkt danych (state).',
+        uk: 'Це не точка даних (state).',
+        'zh-cn': '这不是数据点（state）。',
+    },
+    psReadOnly: {
+        en: 'This data point is read-only.',
+        de: 'Dieser Datenpunkt ist nur lesbar.',
+        ru: 'Эта точка данных доступна только для чтения.',
+        pt: 'Este ponto de dados é somente leitura.',
+        nl: 'Dit datapunt is alleen-lezen.',
+        fr: 'Ce point de données est en lecture seule.',
+        it: 'Questo punto dati è di sola lettura.',
+        es: 'Este punto de datos es de solo lectura.',
+        pl: 'Ten punkt danych jest tylko do odczytu.',
+        uk: 'Ця точка даних лише для читання.',
+        'zh-cn': '此数据点为只读。',
+    },
+    psUnsupported: {
+        en: 'Type {type} is not supported (boolean, number or string expected).',
+        de: 'Typ {type} wird nicht unterstützt (boolean, number oder string erwartet).',
+        ru: 'Тип {type} не поддерживается (ожидается boolean, number или string).',
+        pt: 'O tipo {type} não é suportado (esperado boolean, number ou string).',
+        nl: 'Type {type} wordt niet ondersteund (boolean, number of string verwacht).',
+        fr: "Le type {type} n'est pas pris en charge (boolean, number ou string attendu).",
+        it: 'Il tipo {type} non è supportato (previsto boolean, number o string).',
+        es: 'El tipo {type} no es compatible (se espera boolean, number o string).',
+        pl: 'Typ {type} nie jest obsługiwany (oczekiwano boolean, number lub string).',
+        uk: 'Тип {type} не підтримується (очікується boolean, number або string).',
+        'zh-cn': '不支持类型 {type}（应为 boolean、number 或 string）。',
+    },
+    psOwn: {
+        en: 'A data point of this instance cannot be used.',
+        de: 'Ein Datenpunkt dieser Instanz kann nicht verwendet werden.',
+        ru: 'Нельзя использовать точку данных этого экземпляра.',
+        pt: 'Não é possível usar um ponto de dados desta instância.',
+        nl: 'Een datapunt van deze instantie kan niet worden gebruikt.',
+        fr: 'Un point de données de cette instance ne peut pas être utilisé.',
+        it: 'Non è possibile usare un punto dati di questa istanza.',
+        es: 'No se puede usar un punto de datos de esta instancia.',
+        pl: 'Nie można użyć punktu danych tej instancji.',
+        uk: 'Не можна використовувати точку даних цього екземпляра.',
+        'zh-cn': '不能使用此实例的数据点。',
+    },
+    psInfo: {
+        en: 'Type: {type}, role: {role}.',
+        de: 'Typ: {type}, Rolle: {role}.',
+        ru: 'Тип: {type}, роль: {role}.',
+        pt: 'Tipo: {type}, função: {role}.',
+        nl: 'Type: {type}, rol: {role}.',
+        fr: 'Type : {type}, rôle : {role}.',
+        it: 'Tipo: {type}, ruolo: {role}.',
+        es: 'Tipo: {type}, rol: {role}.',
+        pl: 'Typ: {type}, rola: {role}.',
+        uk: 'Тип: {type}, роль: {role}.',
+        'zh-cn': '类型：{type}，角色：{role}。',
+    },
+    psRange: {
+        en: 'Allowed: {min} to {max}.',
+        de: 'Erlaubt: {min} bis {max}.',
+        ru: 'Допустимо: от {min} до {max}.',
+        pt: 'Permitido: {min} a {max}.',
+        nl: 'Toegestaan: {min} tot {max}.',
+        fr: 'Autorisé : de {min} à {max}.',
+        it: 'Consentito: da {min} a {max}.',
+        es: 'Permitido: de {min} a {max}.',
+        pl: 'Dozwolone: od {min} do {max}.',
+        uk: 'Дозволено: від {min} до {max}.',
+        'zh-cn': '允许范围：{min} 至 {max}。',
+    },
+    psValueMissing: {
+        en: 'Please choose or enter the value that switches the machine on.',
+        de: 'Bitte den Wert wählen oder eingeben, der die Maschine einschaltet.',
+        ru: 'Выберите или введите значение, которое включает кофемашину.',
+        pt: 'Escolha ou insira o valor que liga a máquina.',
+        nl: 'Kies of voer de waarde in die de machine inschakelt.',
+        fr: 'Choisissez ou saisissez la valeur qui allume la machine.',
+        it: 'Scegli o inserisci il valore che accende la macchina.',
+        es: 'Elija o introduzca el valor que enciende la máquina.',
+        pl: 'Wybierz lub wpisz wartość, która włącza ekspres.',
+        uk: 'Виберіть або введіть значення, яке вмикає кавомашину.',
+        'zh-cn': '请选择或输入用于打开咖啡机的值。',
+    },
+    psValueNotListed: {
+        en: 'The value is not in the value list of the data point.',
+        de: 'Der Wert steht nicht in der Werteliste des Datenpunkts.',
+        ru: 'Значения нет в списке значений точки данных.',
+        pt: 'O valor não está na lista de valores do ponto de dados.',
+        nl: 'De waarde staat niet in de waardelijst van het datapunt.',
+        fr: 'La valeur ne figure pas dans la liste de valeurs du point de données.',
+        it: "Il valore non è nell'elenco dei valori del punto dati.",
+        es: 'El valor no está en la lista de valores del punto de datos.',
+        pl: 'Wartości nie ma na liście wartości punktu danych.',
+        uk: 'Значення немає у списку значень точки даних.',
+        'zh-cn': '该值不在数据点的值列表中。',
+    },
+    psValueBoolean: {
+        en: 'Value invalid: true or false expected.',
+        de: 'Wert ungültig: true oder false erwartet.',
+        ru: 'Недопустимое значение: ожидается true или false.',
+        pt: 'Valor inválido: esperado true ou false.',
+        nl: 'Waarde ongeldig: true of false verwacht.',
+        fr: 'Valeur invalide : true ou false attendu.',
+        it: 'Valore non valido: previsto true o false.',
+        es: 'Valor no válido: se espera true o false.',
+        pl: 'Nieprawidłowa wartość: oczekiwano true lub false.',
+        uk: 'Недійсне значення: очікується true або false.',
+        'zh-cn': '值无效：应为 true 或 false。',
+    },
+    psValueNumber: {
+        en: 'Value invalid: a number is expected.',
+        de: 'Wert ungültig: Eine Zahl wird erwartet.',
+        ru: 'Недопустимое значение: ожидается число.',
+        pt: 'Valor inválido: é esperado um número.',
+        nl: 'Waarde ongeldig: een getal wordt verwacht.',
+        fr: 'Valeur invalide : un nombre est attendu.',
+        it: 'Valore non valido: è previsto un numero.',
+        es: 'Valor no válido: se espera un número.',
+        pl: 'Nieprawidłowa wartość: oczekiwano liczby.',
+        uk: 'Недійсне значення: очікується число.',
+        'zh-cn': '值无效：应为数字。',
+    },
+    psValueMin: {
+        en: 'Value invalid: smaller than the minimum {min}.',
+        de: 'Wert ungültig: kleiner als das Minimum {min}.',
+        ru: 'Недопустимое значение: меньше минимума {min}.',
+        pt: 'Valor inválido: menor que o mínimo {min}.',
+        nl: 'Waarde ongeldig: kleiner dan het minimum {min}.',
+        fr: 'Valeur invalide : inférieure au minimum {min}.',
+        it: 'Valore non valido: inferiore al minimo {min}.',
+        es: 'Valor no válido: menor que el mínimo {min}.',
+        pl: 'Nieprawidłowa wartość: mniejsza niż minimum {min}.',
+        uk: 'Недійсне значення: менше за мінімум {min}.',
+        'zh-cn': '值无效：小于最小值 {min}。',
+    },
+    psValueMax: {
+        en: 'Value invalid: larger than the maximum {max}.',
+        de: 'Wert ungültig: größer als das Maximum {max}.',
+        ru: 'Недопустимое значение: больше максимума {max}.',
+        pt: 'Valor inválido: maior que o máximo {max}.',
+        nl: 'Waarde ongeldig: groter dan het maximum {max}.',
+        fr: 'Valeur invalide : supérieure au maximum {max}.',
+        it: 'Valore non valido: superiore al massimo {max}.',
+        es: 'Valor no válido: mayor que el máximo {max}.',
+        pl: 'Nieprawidłowa wartość: większa niż maksimum {max}.',
+        uk: 'Недійсне значення: більше за максимум {max}.',
+        'zh-cn': '值无效：大于最大值 {max}。',
+    },
+    psValueOk: {
+        en: 'To switch the machine on, {value} is written.',
+        de: 'Zum Einschalten wird {value} geschrieben.',
+        ru: 'Для включения кофемашины записывается {value}.',
+        pt: 'Para ligar a máquina, é escrito {value}.',
+        nl: 'Om de machine in te schakelen wordt {value} geschreven.',
+        fr: 'Pour allumer la machine, {value} est écrit.',
+        it: 'Per accendere la macchina viene scritto {value}.',
+        es: 'Para encender la máquina se escribe {value}.',
+        pl: 'Aby włączyć ekspres, zapisywana jest wartość {value}.',
+        uk: 'Для ввімкнення кавомашини записується {value}.',
+        'zh-cn': '打开咖啡机时写入 {value}。',
+    },
 };
 
 /**
@@ -439,6 +635,21 @@ class Maro extends utils.Adapter {
         /** @type {string} app version of the machine, '' if unknown */
         this.appVersion = '';
 
+        // switching on via the power switch (see lib/powerSwitch.js)
+        this.switchOff = new PS.SwitchOffDetector();
+        /** @type {string} value of info.powerSwitch */
+        this.powerCode = '';
+        /** the machine was switched off at its power switch (state info.switchedOff) */
+        this.switchedOff = false;
+        /** time the power switch was pressed, 0 = not waiting for the machine */
+        this.powerOnAt = 0;
+        /** @type {ioBroker.Timeout | undefined} */
+        this.powerOnTimer = undefined;
+        /** a manual wake-up (status.awake) waits for the machine switched on via its power switch, until this time */
+        this.manualWakeUntil = 0;
+        /** @type {{valid: boolean, oid: string, value: ioBroker.StateValue, schedule: boolean, manual: boolean}} */
+        this.powerCfg = { valid: false, oid: '', value: null, schedule: false, manual: false };
+
         this.on('ready', this.onReady.bind(this));
         this.on('stateChange', this.onStateChange.bind(this));
         this.on('message', this.onMessage.bind(this));
@@ -482,6 +693,8 @@ class Maro extends utils.Adapter {
         const awakeState = await this.getStateAsync('status.awake');
         this.awakeValue = awakeState ? !!awakeState.val : null;
         await this.setChanged('brew.running', false);
+        const powerState = await this.getStateAsync('info.powerSwitch');
+        this.powerCode = powerState && typeof powerState.val === 'string' ? powerState.val : '';
 
         // Up to 0.3.x the certificate of firmware 2.2 was pinned by default. It is issued by the MARO Root CA,
         // which is verified now, so this value no longer counts as a custom fingerprint.
@@ -535,6 +748,7 @@ class Maro extends utils.Adapter {
             this.settings.token,
             this.settings.fingerprint,
         );
+        await this.setupPowerSwitch();
 
         await this.connect();
         if (this.stopping) {
@@ -567,6 +781,7 @@ class Maro extends utils.Adapter {
             if (err.kind === 'unreachable') {
                 this.failCount = C.FIXED.toleratedFailures;
                 await this.goOffline(err);
+                await this.noteFailure(err);
             } else {
                 await this.goError('Connection', err);
             }
@@ -601,7 +816,8 @@ class Maro extends utils.Adapter {
         const { reconnectMinMs, reconnectMaxMs } = C.FIXED;
         const base = slow ? reconnectMaxMs : Math.min(reconnectMaxMs, reconnectMinMs * 2 ** this.connectFailures);
         this.connectFailures++;
-        const delay = Math.round(base * (0.5 + 0.5 * Math.random()));
+        const fixed = slow ? null : this.retryOverride();
+        const delay = fixed !== null ? fixed : Math.round(base * (0.5 + 0.5 * Math.random()));
         this.connectTimer = this.setTimeout(() => {
             this.connectTimer = undefined;
             void this.connect().catch(e => this.logUnexpected('Connection', e));
@@ -696,6 +912,7 @@ class Maro extends utils.Adapter {
                 onConnected: () => this.queueEvent(() => this.onStreamConnected()),
                 onEvent: ev => this.queueEvent(() => this.onStreamEvent(ev)),
                 onEnd: (err, wasConnected) => this.onStreamEnd(err, wasConnected),
+                delayOverride: () => this.retryOverride(),
             });
         }
         this.stream.start();
@@ -784,6 +1001,7 @@ class Maro extends utils.Adapter {
             }
             this.queueEvent(async () => {
                 this.failCount++;
+                await this.noteFailure(err);
                 if (this.mode !== 'offline') {
                     this.log.debug(
                         `Live updates ${wasConnected ? 'interrupted' : 'not connected'} (${this.failCount}/${C.FIXED.toleratedFailures}): ${err.message}`,
@@ -893,6 +1111,257 @@ class Maro extends utils.Adapter {
         await this.setChanged('status.update', val);
     }
 
+    // ------------------------------------------------------------------ power switch
+
+    /** Reads and checks the settings of the power switch (a data point that switches the machine on) */
+    async setupPowerSwitch() {
+        const cfg = /** @type {Record<string, unknown>} */ (this.config);
+        const oid = String(cfg.powerSwitchOid || '').trim();
+        const schedule = !!cfg.powerSwitchSchedule;
+        const manual = !!cfg.powerSwitchManual;
+        this.powerCfg = { valid: false, oid, value: null, schedule: false, manual: false };
+        const switchedOff = await this.getStateAsync('info.switchedOff');
+        this.switchedOff = !!(switchedOff && switchedOff.val);
+        if (!oid) {
+            if (schedule || manual) {
+                this.log.warn('Power switch: no data point chosen, the machine is not switched on.');
+            }
+            return;
+        }
+        const parsed = PS.parseValue(await this.powerTarget(oid), cfg.powerSwitchValue);
+        if ('error' in parsed) {
+            if (schedule || manual) {
+                this.log.warn(
+                    `Power switch ${oid}: ${this.tEn(parsed.error, parsed.vars)} The machine is not switched on.`,
+                );
+            }
+            return;
+        }
+        this.powerCfg = { valid: true, oid, value: parsed.value, schedule, manual };
+        if (schedule || manual) {
+            const uses = [schedule && 'the wake-up schedule', manual && 'manual wake-ups']
+                .filter(Boolean)
+                .join(' and ');
+            this.log.info(`Power switch ${oid} = ${JSON.stringify(parsed.value)} is used for ${uses}.`);
+        }
+    }
+
+    /**
+     * @param {string} oid - Id of the data point that switches the machine on
+     * @returns {Promise<ReturnType<typeof PS.describeTarget>>} Description or error key
+     */
+    async powerTarget(oid) {
+        if (oid === this.namespace || oid.startsWith(`${this.namespace}.`)) {
+            return { error: 'psOwn' };
+        }
+        let obj = null;
+        try {
+            obj = await this.getForeignObjectAsync(oid);
+        } catch {
+            obj = null;
+        }
+        return PS.describeTarget(obj);
+    }
+
+    /**
+     * Delay of the next attempt to reach the machine while it is switched off at its power switch or being
+     * switched on; null = the normal delays (as the MARO python library).
+     *
+     * @returns {number | null} Delay in ms
+     */
+    retryOverride() {
+        const T = PS.POWER_TIMING;
+        if (this.powerOnAt) {
+            const t = Date.now() - this.powerOnAt;
+            return t < T.bootWaitMs ? T.bootWaitMs - t : T.fastRetryMs;
+        }
+        if (this.switchedOff || this.switchOff.pending) {
+            return T.offRetryMs;
+        }
+        return null;
+    }
+
+    /** Plans waiting attempts to reach the machine again, after the delay override changed */
+    kickRetries() {
+        if (this.stopping) {
+            return;
+        }
+        if (this.stream) {
+            this.stream.reschedule();
+        }
+        if (this.connectTimer) {
+            this.clearTimeout(this.connectTimer);
+            this.connectTimer = undefined;
+            this.scheduleConnect(false);
+        }
+        if (this.polling && this.statusTimer) {
+            this.scheduleStatus();
+        }
+    }
+
+    /**
+     * A request or the live updates failed because the machine is not reachable: recognises whether it was
+     * switched off at its power switch (see lib/powerSwitch.js).
+     *
+     * @param {import('./lib/maroClient').MaroError} err - Error
+     */
+    async noteFailure(err) {
+        if (this.switchedOff || this.stopping) {
+            return;
+        }
+        const pendingBefore = this.switchOff.pending;
+        const before = this.switchOff.failure(err, {
+            status: this.lastStatus !== null ? this.lastStatus : this.lastKnownStatus,
+            update: this.updateValue,
+        });
+        if (!before) {
+            if (!pendingBefore && this.switchOff.pending) {
+                this.kickRetries(); // the API stopped: check more often whether the machine disappears
+            }
+            return;
+        }
+        const code = PS.decide(before);
+        this.switchedOff = true;
+        await this.setChanged('info.switchedOff', true);
+        await this.setPowerCode(code);
+        this.log.info(
+            `Machine switched off at its power switch (last status ${before.status || 'unknown'}${before.update ? `, firmware update ${before.update}` : ''}).`,
+        );
+        if (code !== 'ready' && this.powerCfg.valid && (this.powerCfg.schedule || this.powerCfg.manual)) {
+            this.log.info(`The power switch will not be used: ${PS.POWER_SWITCH_LABELS[code]}.`);
+        }
+        this.kickRetries();
+    }
+
+    /**
+     * @param {string} code - Value of info.powerSwitch
+     */
+    async setPowerCode(code) {
+        this.powerCode = code;
+        await this.setChanged('info.powerSwitch', code);
+    }
+
+    /** The machine answered: it is switched on (again) */
+    async machineBack() {
+        this.switchOff.reset();
+        if (this.powerOnAt) {
+            this.log.info(
+                `Machine reachable ${Math.round((Date.now() - this.powerOnAt) / 1000)} s after pressing its power switch.`,
+            );
+            this.powerOnAt = 0;
+        }
+        if (this.powerOnTimer) {
+            this.clearTimeout(this.powerOnTimer);
+            this.powerOnTimer = undefined;
+        }
+        if (this.switchedOff) {
+            this.switchedOff = false;
+            await this.setChanged('info.switchedOff', false);
+        }
+        if (this.powerCode) {
+            await this.setPowerCode('');
+        }
+        if (this.manualWakeUntil) {
+            const until = this.manualWakeUntil;
+            this.manualWakeUntil = 0;
+            if (Date.now() <= until) {
+                void this.wakeAfterPowerOn().catch(e => this.logUnexpected('Power switch', e));
+            }
+        }
+    }
+
+    /**
+     * Presses the power switch if the machine is unreachable and was switched off at its power switch while at
+     * rest. Never presses it otherwise: pressing it on a machine that is switched on starts its switch-off.
+     *
+     * @param {string} reason - Reason for the log
+     * @returns {Promise<boolean>} true if the machine is being switched on
+     */
+    async powerOn(reason) {
+        if (this.stopping || !this.powerCfg.valid || this.mode !== 'offline') {
+            return false;
+        }
+        if (this.powerOnAt) {
+            return true; // already being switched on
+        }
+        if (this.powerCode !== 'ready') {
+            if (!this.switchedOff) {
+                await this.setPowerCode('notSwitchedOff');
+            }
+            this.log.warn(
+                `Power switch not pressed (${reason}): ${PS.POWER_SWITCH_LABELS[this.powerCode] || this.powerCode}.`,
+            );
+            return false;
+        }
+        try {
+            await this.setForeignStateAsync(this.powerCfg.oid, this.powerCfg.value, false);
+        } catch (e) {
+            this.log.warn(`Power switch ${this.powerCfg.oid} could not be set (${reason}): ${e.message}`);
+            return false;
+        }
+        const T = PS.POWER_TIMING;
+        this.powerOnAt = Date.now();
+        await this.setPowerCode('triggered');
+        this.log.info(
+            `Power switch pressed (${reason}): ${this.powerCfg.oid} = ${JSON.stringify(this.powerCfg.value)}, waiting for the machine.`,
+        );
+        this.powerOnTimer = this.setTimeout(() => {
+            this.powerOnTimer = undefined;
+            void this.powerOnTimeout().catch(e => this.logUnexpected('Power switch', e));
+        }, T.bootWaitMs + T.fastWindowMs);
+        this.kickRetries();
+        return true;
+    }
+
+    /** The machine did not become reachable after pressing its power switch */
+    async powerOnTimeout() {
+        if (!this.powerOnAt || this.stopping) {
+            return;
+        }
+        const T = PS.POWER_TIMING;
+        this.powerOnAt = 0;
+        this.manualWakeUntil = 0;
+        await this.setPowerCode('failed');
+        this.log.warn(
+            `Machine not reachable ${(T.bootWaitMs + T.fastWindowMs) / 1000} s after pressing its power switch. It is not pressed again before the machine was reachable.`,
+        );
+    }
+
+    /** A manual wake-up waited for the machine switched on via its power switch: preheat now (busy: retry) */
+    async wakeAfterPowerOn() {
+        for (let attempt = 1; attempt <= 3; attempt++) {
+            if (this.stopping || this.mode !== 'ok' || !this.client) {
+                return;
+            }
+            if (this.lastStatus !== 'sleeping') {
+                this.log.info(`Machine switched on, status ${this.lastStatus}: no wake-up needed.`);
+                return;
+            }
+            try {
+                const res = await this.client.setAction('preheat');
+                if (this.stopping) {
+                    return;
+                }
+                await this.applyStatus(res.status);
+                await this.writeAwake(!C.ASLEEP_STATUSES.includes(String(this.lastStatus)), true);
+                this.scheduleStatus();
+                this.log.info(`Command preheat executed after switching on, status ${res.status || '?'}`);
+                return;
+            } catch (err) {
+                if (this.stopping) {
+                    return;
+                }
+                if (err.kind !== 'busy' || attempt === 3) {
+                    this.log.warn(
+                        `Command preheat after switching on failed: ${err.kind === 'busy' ? 'machine busy (409)' : err.message}`,
+                    );
+                    return;
+                }
+                await this.delay(60000);
+            }
+        }
+    }
+
     // ------------------------------------------------------------------ wake-up schedule
 
     /** Creates the schedule runner from the configuration and starts its timer. */
@@ -938,6 +1407,8 @@ class Maro extends utils.Adapter {
             sleep: () => this.scheduleAction('sleep'),
             onSkipConsumed: () =>
                 void this.setStateAsync('schedule.skipNext', false, true).catch(e => this.logUnexpected('Schedule', e)),
+            powerOn: this.powerCfg.schedule ? () => this.powerOn('wake-up schedule') : undefined,
+            powerOnWaitMs: PS.POWER_TIMING.bootWaitMs + PS.POWER_TIMING.fastWindowMs,
         });
         this.schedule.setEntries(entries);
         this.schedule.setEnabled(enabled);
@@ -996,6 +1467,10 @@ class Maro extends utils.Adapter {
         try {
             this.stopping = true;
             this.stopUpdates();
+            if (this.powerOnTimer) {
+                this.clearTimeout(this.powerOnTimer);
+                this.powerOnTimer = undefined;
+            }
             if (this.scheduleTimer) {
                 this.clearInterval(this.scheduleTimer);
             }
@@ -1145,6 +1620,29 @@ class Maro extends utils.Adapter {
                     read: true,
                     write: false,
                     def: '',
+                },
+            ],
+            [
+                'info.switchedOff',
+                {
+                    name: objectName('info.switchedOff'),
+                    type: 'boolean',
+                    role: 'indicator',
+                    read: true,
+                    write: false,
+                    def: false,
+                },
+            ],
+            [
+                'info.powerSwitch',
+                {
+                    name: objectName('info.powerSwitch'),
+                    type: 'string',
+                    role: 'text',
+                    read: true,
+                    write: false,
+                    def: '',
+                    states: PS.POWER_SWITCH_LABELS,
                 },
             ],
             [
@@ -1394,7 +1892,8 @@ class Maro extends utils.Adapter {
     nextPollMs() {
         const s = this.settings;
         if (this.mode === 'offline' || this.mode === 'error') {
-            return s.pollFaultMs;
+            const fixed = this.mode === 'offline' ? this.retryOverride() : null;
+            return fixed !== null ? Math.min(fixed, s.pollFaultMs) : s.pollFaultMs;
         }
         let base;
         if (this.failCount > 0) {
@@ -1456,6 +1955,7 @@ class Maro extends utils.Adapter {
                 return;
             }
             this.failCount++;
+            await this.noteFailure(err);
             // no extra slow-down here: the request queue already pauses 5 s after such a failure
             if (this.mode !== 'offline') {
                 this.log.debug(`Status not reachable (${this.failCount}/${C.FIXED.toleratedFailures}): ${err.message}`);
@@ -1504,6 +2004,7 @@ class Maro extends utils.Adapter {
         }
         this.mode = 'ok';
         delete this.lastWarn.Status;
+        await this.machineBack();
         if (back && this.polling) {
             // profiles may have changed meanwhile (live updates send them at connect)
             void this.updateProfiles().catch(e => this.logUnexpected('Profiles', e));
@@ -1525,10 +2026,11 @@ class Maro extends utils.Adapter {
         this.lastStatus = null;
         this.lastWarn = {};
         await this.abortBrew('machine not reachable');
-        const how =
-            this.lastKnownStatus === 'shutting_down'
-                ? 'Machine switched off'
-                : 'Machine unreachable (switched off or network problem)';
+        const how = this.switchedOff
+            ? 'Machine switched off at its power switch'
+            : this.lastKnownStatus === 'shutting_down'
+              ? 'Machine switched off'
+              : 'Machine unreachable (switched off or network problem)';
         const s = this.settings;
         const retry = this.polling ? `retry every ${s.pollFaultMs / 1000} s` : 'reconnecting automatically';
         this.log.info(`${how}, ${retry} (${err.message})`);
@@ -1842,6 +2344,12 @@ class Maro extends utils.Adapter {
     async commandAwake(wanted) {
         const action = wanted ? 'preheat' : 'sleep';
         const blocker = this.commandBlocker();
+        if (wanted && this.mode === 'offline' && this.powerCfg.manual && (await this.powerOn('manual wake-up'))) {
+            this.manualWakeUntil = Date.now() + PS.POWER_TIMING.bootWaitMs + PS.POWER_TIMING.fastWindowMs;
+            this.log.info('Command preheat: machine is switched on via its power switch, wake-up follows.');
+            await this.writeAwake(false, true);
+            return;
+        }
         if (blocker || !this.client) {
             this.log.warn(`Command ${action} not sent: ${blocker}`);
             await this.writeAwake(this.mode === 'offline' ? false : !!this.awakeValue, true);
@@ -1963,6 +2471,16 @@ class Maro extends utils.Adapter {
     }
 
     /**
+     * @param {string} key - Text key
+     * @param {Record<string, unknown>} [vars] - Values
+     * @returns {string} English text (for the log)
+     */
+    tEn(key, vars) {
+        const entry = TEXTS[key];
+        return fill((entry && entry.en) || key, vars);
+    }
+
+    /**
      * @param {ioBroker.Message} obj - Message
      */
     async onMessage(obj) {
@@ -1982,6 +2500,12 @@ class Maro extends utils.Adapter {
                 case 'adoptCertificate':
                     answer = this.msgAdoptCertificate(msg);
                     break;
+                case 'powerSwitchValues':
+                    answer = await this.msgPowerSwitchValues(msg);
+                    break;
+                case 'powerSwitchInfo':
+                    answer = await this.msgPowerSwitchInfo(msg);
+                    break;
                 case 'resetCertificate':
                     answer = {
                         native: { certFingerprint: '', certCustomSince: '' },
@@ -1997,6 +2521,58 @@ class Maro extends utils.Adapter {
         if (!this.stopping) {
             this.sendTo(obj.from, obj.command, answer, obj.callback);
         }
+    }
+
+    /**
+     * Values for the drop-down "value to switch on"; no list (the dialog shows a text field) if the data
+     * point has no value list.
+     *
+     * @param {Record<string, unknown>} msg - Values from the dialog
+     * @returns {Promise<Array<{value: string, label: string, noTranslation: boolean}> | Record<string, never>>} Values
+     */
+    async msgPowerSwitchValues(msg) {
+        const oid = String(msg.oid || '').trim();
+        if (!oid) {
+            return {};
+        }
+        const target = await this.powerTarget(oid);
+        if ('error' in target || !target.options.length) {
+            return {};
+        }
+        return target.options.map(o => ({ value: o.value, label: o.label, noTranslation: true }));
+    }
+
+    /**
+     * Line below the data point: its type and whether the value fits.
+     *
+     * @param {Record<string, unknown>} msg - Values from the dialog
+     * @returns {Promise<{text: string, style?: Record<string, string>}>} Text
+     */
+    async msgPowerSwitchInfo(msg) {
+        const oid = String(msg.oid || '').trim();
+        if (!oid) {
+            return { text: this.t('psNoOid') };
+        }
+        const red = { color: '#d32f2f' };
+        const target = await this.powerTarget(oid);
+        if ('error' in target) {
+            return { text: this.t(target.error, target.vars), style: red };
+        }
+        let info = this.t('psInfo', { type: target.type, role: target.role || '-' });
+        if (target.min !== undefined || target.max !== undefined) {
+            info += ` ${this.t('psRange', { min: target.min !== undefined ? target.min : '-', max: target.max !== undefined ? target.max : '-' })}`;
+        }
+        const parsed = PS.parseValue(target, msg.value);
+        if ('error' in parsed) {
+            return {
+                text: `${info} ${this.t(parsed.error, parsed.vars)}`,
+                style: parsed.error === 'psValueMissing' ? { color: '#e65100' } : red,
+            };
+        }
+        return {
+            text: `${info} ${this.t('psValueOk', { value: JSON.stringify(parsed.value) })}`,
+            style: { color: '#2e7d32' },
+        };
     }
 
     /**

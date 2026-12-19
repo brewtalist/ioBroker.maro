@@ -8,7 +8,7 @@ const at = (y, mo, d, h, mi, s = 0) => new Date(y, mo - 1, d, h, mi, s, 0).getTi
 const MON = (h, mi, s) => at(2026, 12, 14, h, mi, s);
 
 /** Fake machine + clock around a ScheduleRunner */
-function setup(rows, { status = 'sleeping', reachable = true, start = MON(6, 0) } = {}) {
+function setup(rows, { status = 'sleeping', reachable = true, start = MON(6, 0), powerOn, powerOnWaitMs } = {}) {
     const env = {
         t: start,
         machine: { reachable, status },
@@ -45,6 +45,8 @@ function setup(rows, { status = 'sleeping', reachable = true, start = MON(6, 0) 
             env.machine.status = 'sleeping';
         },
         onSkipConsumed: () => env.skipConsumed++,
+        powerOn,
+        powerOnWaitMs,
     });
     const { entries, problems } = S.normalizeEntries(rows);
     runner.setEntries(entries);
@@ -138,6 +140,76 @@ describe('lib/schedule', () => {
             expect(env.wakes).to.equal(0);
             expect(env.runner.view().active).to.equal(false);
             expect(env.logs.some(l => /missed/.test(l[1]))).to.equal(true);
+        });
+
+        describe('switching on via the power switch', () => {
+            it('waits for the machine switched on at the start, then wakes it and opens the window', async () => {
+                let presses = 0;
+                const env = setup([{ days: 'daily', time: '06:30', keepAwake: true, duration: 30 }], {
+                    reachable: false,
+                    powerOn: async () => {
+                        presses++;
+                        return true;
+                    },
+                    powerOnWaitMs: 230000,
+                });
+                await env.run(31 * 60000 - 60000); // 06:30
+                expect(presses).to.equal(1);
+                expect(env.wakes).to.equal(0);
+                expect(env.logs.some(l => /switched on via its power switch/.test(l[1]))).to.equal(true);
+                await env.run(90000); // the machine started
+                env.machine.reachable = true;
+                await env.run(10000);
+                expect(env.wakes).to.equal(1);
+                expect(presses).to.equal(1);
+                // the window keeps its end (start + 30 min), the late wake-up does not extend it
+                expect(env.runner.view().active).to.equal(true);
+                await env.run(28 * 60000); // 06:59:40
+                expect(env.runner.view().active).to.equal(true);
+                await env.run(60000); // 07:00:40
+                expect(env.runner.view().active).to.equal(false);
+            });
+
+            it('gives up if the machine is not reachable within the wait time', async () => {
+                const env = setup([{ days: 'daily', time: '06:30' }], {
+                    reachable: false,
+                    powerOn: async () => true,
+                    powerOnWaitMs: 230000,
+                });
+                await env.run(31 * 60000 - 60000);
+                await env.run(240000);
+                env.machine.reachable = true;
+                await env.run(60000);
+                expect(env.wakes).to.equal(0);
+                expect(env.logs.some(l => /not reachable after switching it on/.test(l[1]))).to.equal(true);
+            });
+
+            it('misses the start if the power switch is not used', async () => {
+                const env = setup([{ days: 'daily', time: '06:30' }], {
+                    reachable: false,
+                    powerOn: async () => false,
+                    powerOnWaitMs: 230000,
+                });
+                await env.run(31 * 60000);
+                env.machine.reachable = true;
+                await env.run(5 * 60000);
+                expect(env.wakes).to.equal(0);
+                expect(env.logs.some(l => /missed, machine not reachable at the start time/.test(l[1]))).to.equal(true);
+            });
+
+            it('does not press the power switch while the machine is reachable', async () => {
+                let presses = 0;
+                const env = setup([{ days: 'daily', time: '06:30' }], {
+                    powerOn: async () => {
+                        presses++;
+                        return true;
+                    },
+                    powerOnWaitMs: 230000,
+                });
+                await env.run(31 * 60000);
+                expect(presses).to.equal(0);
+                expect(env.wakes).to.equal(1);
+            });
         });
 
         it('does not wake a machine that is already awake', async () => {

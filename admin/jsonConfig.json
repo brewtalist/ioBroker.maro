@@ -636,6 +636,105 @@
                     "xl": 12
                 }
             }
+        },
+        "tabPowerSwitch": {
+            "type": "panel",
+            "label": "tabPowerSwitch",
+            "items": {
+                "_hintPowerIntro": {
+                    "type": "staticText",
+                    "text": "txtPowerIntro",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "powerSwitchOid": {
+                    "type": "objectId",
+                    "label": "lblPowerOid",
+                    "help": "hlpPowerOid",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 8,
+                    "lg": 6,
+                    "xl": 6
+                },
+                "_powerInfo": {
+                    "type": "textSendTo",
+                    "command": "powerSwitchInfo",
+                    "jsonData": "{\"oid\": \"${data.powerSwitchOid}\", \"value\": \"${data.powerSwitchValue}\"}",
+                    "alsoDependsOn": ["powerSwitchOid", "powerSwitchValue"],
+                    "container": "div",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "powerSwitchValue": {
+                    "type": "selectSendTo",
+                    "command": "powerSwitchValues",
+                    "jsonData": "{\"oid\": \"${data.powerSwitchOid}\"}",
+                    "alsoDependsOn": ["powerSwitchOid"],
+                    "noTranslation": true,
+                    "manual": true,
+                    "label": "lblPowerValue",
+                    "help": "hlpPowerValue",
+                    "hidden": "!(data.powerSwitchOid || '').trim()",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "_hdrPowerUse": {
+                    "type": "header",
+                    "text": "hdrPowerUse",
+                    "size": 5,
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "powerSwitchSchedule": {
+                    "type": "checkbox",
+                    "label": "lblPowerSchedule",
+                    "disabled": "!(data.powerSwitchOid || '').trim() || data.powerSwitchValue === undefined || data.powerSwitchValue === null || String(data.powerSwitchValue).trim() === ''",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "powerSwitchManual": {
+                    "type": "checkbox",
+                    "label": "lblPowerManual",
+                    "disabled": "!(data.powerSwitchOid || '').trim() || data.powerSwitchValue === undefined || data.powerSwitchValue === null || String(data.powerSwitchValue).trim() === ''",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_hintPowerUse": {
+                    "type": "staticText",
+                    "text": "txtPowerHint",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                }
+            }
         }
     }
 }

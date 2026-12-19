@@ -30,20 +30,22 @@ der MARO-Cloud und eine Internetverbindung werden (vorerst) nicht genutzt.
 - Weckzeiten: heizt die Maschine zu festen Zeiten aus dem Standby vor, hält sie auf Wunsch 10–60 Minuten warm und legt
   sie danach wieder schlafen
 - „Ausgeschaltet“, „Fehler“ und „nicht konfiguriert“ erkennen
+- Die Maschine über ihren Netzschalter einschalten, mit einem Gerät deiner Wahl (siehe „Einschalten über den
+  Netzschalter“)
 - Das TLS-Zertifikat der Maschine gegen die MARO Root CA prüfen, **bevor** der API-Token (dein Zugangsschlüssel)
   gesendet wird
 
-Was die lokale API **nicht** bietet: die Maschine einschalten, einen Bezug starten, Rezepte oder Temperaturen ändern
-oder Shot-Daten lesen.
+Was die lokale API **nicht** bietet: die Maschine einschalten (das kann der Adapter nur mit einem zusätzlichen Gerät am
+Netzschalter), einen Bezug starten, Rezepte oder Temperaturen ändern oder Shot-Daten lesen.
 
 ### Voraussetzungen
 
 - MARO Model 1 mit Firmware 2.2.0 oder neuer (Live-Updates ab 2.2.1)
-- ioBroker Admin 8.0.9 oder neuer
+- ioBroker Admin 8.3.15 oder neuer
 - Der API-Token der Maschine. Hostname bzw. IPv4-Adresse und deinen persönlichen API-Token zeigt die Maschine unter
   „System Einstellungen/System Info/API-Token“ an.
-- Die Maschine muss **am Gerät eingeschaltet** sein. Der Adapter kann sie zwar aus dem Schlaf wecken, aber nicht
-  einschalten.
+- Die Maschine muss **am Gerät eingeschaltet** sein. Der Adapter kann sie zwar aus dem Schlaf wecken, ihre API kann
+  sie aber nicht einschalten (siehe „Einschalten über den Netzschalter“).
 - Eine Adapterinstanz pro Maschine.
 - Eine feste IP-Adresse für die Maschine im Router wird empfohlen.
   Dazu den Hostnamen der MARO unter „Einstellungen/WIFI/Details/Hostname“ ablesen, er beginnt mit „MM1-EG…“. Diesen
@@ -76,6 +78,8 @@ oder Shot-Daten lesen.
 | Abfrage und Bezug | Abfragetakt, wenn die Maschine schläft (Heizung aus) | 30 s (10–300) |
 | Abfrage und Bezug | Nachprüfung bei Störung (ausgeschaltet oder Fehler) | 30 s (10–60) |
 | Abfrage und Bezug | Mindestdauer für einen gezählten Bezug | 5 s (3–60) |
+| Netzschalter | Netzschalter-Datenpunkt, Wert zum Einschalten | leer |
+| Netzschalter | Vor den Weckzeiten des Zeitplans einschalten; auch beim manuellen Wecken (`status.awake`) | aus |
 
 Die Abfragetakte gelten nur bei Firmware 2.2.0 oder wenn die Maschine keine Live-Updates liefert. Solange Live-Updates
 verwendet werden, sind sie in den Einstellungen ausgegraut. Die Mindestdauer für einen gezählten Bezug gilt immer.
@@ -133,7 +137,8 @@ Im Reiter „Weckzeiten“ schaltest du die Weckzeiten ein und legst mit „+“
 Regeln:
 
 - Die Maschine wird nur geweckt, wenn sie erreichbar ist und schläft (Heizung aus). Ist sie zur Startzeit
-  ausgeschaltet, wird dieser Weckvorgang ausgelassen. Andere Einträge und die folgenden Tage sind davon nicht betroffen.
+  ausgeschaltet, wird dieser Weckvorgang ausgelassen, außer sie wird über ihren Netzschalter eingeschaltet (siehe
+  unten). Andere Einträge und die folgenden Tage sind davon nicht betroffen.
 - Ein fehlgeschlagenes Wecken (zum Beispiel weil die Maschine beschäftigt ist) wird nach 1 Minute wiederholt,
   höchstens 3-mal.
 - „warm halten“ weckt die Maschine höchstens alle 30 s. Legst du die Maschine während des Zeitraums über
@@ -151,6 +156,52 @@ Der Datenpunkt `schedule.enabled` (siehe unten) lässt sich mit eigenem Skript s
 Anwesenheit), ohne den Adapter neu zu starten. Der Schalter in den Einstellungen legt nur den Anfangswert fest. Wird er
 in den Einstellungen geändert, überschreibt er den Datenpunkt.
 
+### Einschalten über den Netzschalter
+
+Ist die MARO an ihrem Netzschalter ausgeschaltet, ist auch ihre API aus. Der Adapter kann sie dann weder wecken noch
+erreichen, und eine Weckzeit verfällt. Über die API lässt sich die Maschine nicht einschalten, das geht nur über ihren
+Netzschalter.
+
+Dafür kann der Adapter vor dem Wecken einen beliebigen Datenpunkt in ioBroker schalten. Dahinter steckt zum Beispiel
+ein Gerät, welches den Netzschalter der Maschine mechanisch drückt, etwa ein SwitchBot Bot.
+
+**Ablauf**
+1. Zur Weckzeit (oder beim manuellen Wecken über `status.awake`, wenn eingeschaltet) prüft der Adapter, ob die
+   Maschine **sicher ausgeschaltet** ist (siehe unten).
+2. Ist sie das, schreibt er den eingestellten Wert in den Netzschalter-Datenpunkt.
+3. Er wartet 50 s, bis die Maschine gestartet ist. Danach versucht er sie alle 5 s zu erreichen, höchstens 3 Minuten
+   lang.
+4. Sobald sie erreichbar ist, weckt er sie wie gewohnt.
+
+Ist sie nach 3 Minuten nicht erreichbar, schreibt der Adapter eine Warnung ins Log.
+
+**Wann der Netzschalter betätigt wird**
+
+Ein Druck auf den Netzschalter einer *eingeschalteten* MARO startet einen 15-s-Countdown zum Ausschalten. Deshalb
+betätigt der Adapter den Netzschalter nur, wenn alle drei Bedingungen erfüllt sind:
+- **Die Maschine wurde an ihrem Netzschalter ausgeschaltet.** Das erkennt der Adapter daran, wie die Verbindung endet:
+  Die API stoppt (die Maschine antwortet mit HTTP 503), während die Maschine noch kurz im Netz ist, und erst danach
+  verschwindet sie. Bei einem WLAN-Aussetzer verschwindet sie ohne diese Spur. Der Netzschalter wird dann **nie**
+  betätigt.
+- **Vor dem Ausschalten war die Maschine in Ruhe:** schlafend, bereit, vorheizend oder vorgeheizt.
+- **Es lief kein Firmware-Update.** Nach einem Update schaltet man die MARO laut Hersteller selbst wieder ein.
+
+Ist eine Bedingung nicht erfüllt, etwa nach einem Stromausfall, bleibt die Maschine aus. Der Adapter nennt den Grund im
+Log und in `info.powerSwitch`.
+
+**Weitere Hinweise**
+- Der Adapter schaltet nur ein, nie aus. Einen Wert zum Zurückstellen gibt es bewusst nicht, denn je nach Gerät könnte
+  das ein Ausschalten bedeuten.
+- Ob das Gerät den Netzschalter wirklich gedrückt hat, kann der Adapter nicht prüfen. Er merkt nur, ob die Maschine
+  danach erreichbar wird.
+- Nach einem erkannten Ausschalten versucht der Adapter alle 10 s statt bis zu 60 s, die Maschine wieder zu erreichen.
+  So wird sie auch nach dem Einschalten von Hand schnell erkannt. Bei WLAN-Aussetzern bleiben die Zeiten der
+  MARO-Bibliothek unverändert.
+
+Die Einstellungen stehen im Reiter „Netzschalter“. Den Wert zum Einschalten wählst du aus den Werten des Datenpunkts
+(boolean oder eine Werteliste), sonst gibst du ihn ein, und er wird gegen den Typ des Datenpunkts geprüft. Die Optionen
+sind erst wählbar, wenn Datenpunkt und Wert eingetragen sind.
+
 ### Datenpunkte
 
 | Datenpunkt | Typ | Zugriff | Beschreibung |
@@ -162,6 +213,8 @@ in den Einstellungen geändert, überschreibt er den Datenpunkt.
 | `info.machineId` | string | R | ID der Maschine (Firmware 2.2.1 oder neuer) |
 | `info.appVersion` | string | R | Version der App der Maschine (Firmware 2.2.1 oder neuer) |
 | `info.osVersion` | string | R | Version des Betriebssystems der Maschine (Firmware 2.2.1 oder neuer) |
+| `info.switchedOff` | boolean | R | die Maschine wurde an ihrem Netzschalter ausgeschaltet (vom Adapter erkannt) |
+| `info.powerSwitch` | string | R | Einschalten über den Netzschalter: `ready`, `blockedStatus`, `blockedUpdate`, `notSwitchedOff`, `triggered`, `failed`, leer wenn die Maschine an ist (siehe „Einschalten über den Netzschalter“) |
 | `status.state` | string | R | Status der Maschine, dazu `offline`, `error` und `unconfigured` vom Adapter |
 | `status.update` | string | R | Firmware-Update der Maschine: `downloading`, `ready` (wird installiert, sobald an der Maschine zugestimmt wird), `installing`, leer wenn keins (Firmware 2.2.1 oder neuer) |
 | `status.awake` | boolean | R/W | `true` = wecken/vorheizen, `false` = schlafen (auch `false`, solange die Heizung aus ist) |
