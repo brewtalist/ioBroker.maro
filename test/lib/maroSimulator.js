@@ -7,6 +7,7 @@
  */
 
 const https = require('node:https');
+const net = require('node:net');
 const crypto = require('node:crypto');
 const selfsigned = require('selfsigned');
 
@@ -60,6 +61,8 @@ class MaroSimulator {
         this.certificate = opts.certificate;
         this.initialApi = opts.api || 'v1';
         this.port = 0;
+        /** @type {{server: import('node:net').Server, sockets: Set<import('node:net').Socket>} | null} machine left the network */
+        this.hole = null;
         /** @type {import('node:https').Server | null} */
         this.server = null;
         /** @type {Set<import('node:http').ServerResponse>} open event streams */
@@ -135,7 +138,20 @@ class MaroSimulator {
     }
 
     /** @returns {Promise<void>} Resolves when closed (simulates switching off) */
-    stop() {
+    async stop() {
+        if (this.hole) {
+            const { server, sockets } = this.hole;
+            this.hole = null;
+            for (const sock of sockets) {
+                sock.destroy();
+            }
+            await new Promise(r => server.close(() => r(undefined)));
+        }
+        return this.stopServer();
+    }
+
+    /** @returns {Promise<void>} Resolves when the HTTPS server is closed */
+    stopServer() {
         return new Promise(resolve => {
             this.closeStreams();
             if (!this.server) {
@@ -147,6 +163,58 @@ class MaroSimulator {
             s.closeAllConnections();
             s.close(() => resolve());
         });
+    }
+
+    /**
+     * Switching off at the power switch, as seen with firmware 2.2.1: the API stops first (open streams end,
+     * every request is answered with 503), then the machine leaves the network. Leaving the network is
+     * simulated by a server that accepts connections but never answers (the client runs into its timeout).
+     *
+     * @param {number} [apiStopMs] - How long the API answers 503 before the machine leaves the network
+     */
+    async powerOff(apiStopMs = 1500) {
+        this.forceStatus = 503;
+        this.closeStreams();
+        await new Promise(r => setTimeout(r, apiStopMs));
+        await this.leaveNetwork();
+    }
+
+    /** The machine leaves the network without stopping its API before (e.g. WLAN dropout) */
+    async leaveNetwork() {
+        await this.stop();
+        await new Promise((resolve, reject) => {
+            /** @type {Set<import('node:net').Socket>} */
+            const sockets = new Set();
+            const hole = net.createServer(sock => {
+                sockets.add(sock);
+                sock.on('close', () => sockets.delete(sock));
+                sock.on('error', () => undefined);
+            });
+            hole.on('error', reject);
+            hole.listen(this.port, '127.0.0.1', () => {
+                this.hole = { server: hole, sockets };
+                resolve(undefined);
+            });
+        });
+    }
+
+    /**
+     * The machine is back in the network (switched on, or end of a WLAN dropout).
+     *
+     * @param {string} [status] - Status after the start
+     */
+    async backInNetwork(status = 'sleeping') {
+        if (this.hole) {
+            const { server, sockets } = this.hole;
+            this.hole = null;
+            for (const sock of sockets) {
+                sock.destroy();
+            }
+            await new Promise(r => server.close(() => r(undefined)));
+        }
+        this.forceStatus = null;
+        this._status = status;
+        await this.start();
     }
 
     /** Ends all open event streams (e.g. network dropout) */

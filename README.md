@@ -10,6 +10,8 @@
 
 ## MARO Model 1 adapter for ioBroker
 
+**Deutsch:** [Dokumentation auf Deutsch](https://github.com/brewtalist/ioBroker.maro/blob/main/doc/de/README.md)
+
 > This is my very first ioBroker adapter. Feedback and bug reports are very welcome.
 
 Connects a [**MARO Model 1**](https://maro.coffee/en/products/maro-model-1) espresso machine via its **local REST API** (firmware 2.2.0 or newer) to ioBroker.
@@ -35,19 +37,22 @@ account and no internet connection are used (for now).
 - Detect brews: running indicator, start, duration and a counter
 - Wake-up schedule: preheats the machine from standby at set times, optionally keeps it warm for 10–60 min and puts it back to sleep afterwards
 - Detect "switched off", "error" and "not configured"
+- Switch the machine on via its power switch, using a device of your choice (see "Switching on via the power switch")
 - Check the TLS certificate of the machine against the MARO Root CA **before** the API token (your access key) is
   sent
 
-What the local API does **not** offer: switching the machine on, starting a brew, changing recipes or
+What the local API does **not** offer: switching the machine on (the adapter can only do this with an extra device
+at the power switch), starting a brew, changing recipes or
 temperatures, or reading shot data.
 
 ### Requirements
 
 - MARO Model 1 with firmware 2.2.0 or newer (live updates from 2.2.1 on)
-- ioBroker Admin 8.0.9 or newer
+- ioBroker Admin 8.3.15 or newer
 - The API token of the machine. The machine shows its host name or IPv4 address and your personal API token under
   "System Settings/System Info/API Token".
-- The machine must be **switched on at the device**. The adapter can wake it up from sleep, but cannot switch it on.
+- The machine must be **switched on at the device**. The adapter can wake it up from sleep, but its API cannot switch
+  it on (see "Switching on via the power switch").
 - One adapter instance per machine.
 - A fixed IP address for the machine in your router is recommended.
   To do so, read the host name of the MARO under "Settings/WIFI/Details/Hostname"; it starts with "MM1-EG…". Look it
@@ -80,6 +85,8 @@ temperatures, or reading shot data.
 | Polling and brews | Polling interval while asleep (heating off) | 30 s (10–300) |
 | Polling and brews | Retry interval on faults (switched off or error) | 30 s (10–60) |
 | Polling and brews | Minimum duration of a counted brew | 5 s (3–60) |
+| Power switch | Power switch data point, value to switch on | empty |
+| Power switch | Switch on before the wake-up times of the schedule; also for a manual wake-up (`status.awake`) | off |
 
 The polling intervals are only used with firmware 2.2.0 or if the machine does not deliver live updates. While live
 updates are in use, they are greyed out in the settings. The minimum duration of a counted brew always applies.
@@ -135,7 +142,8 @@ In the tab "Wake-up schedule" you can switch the schedule on and add entries wit
 Rules:
 
 - The machine is only woken if it is reachable and asleep (heating off). If it is switched off at the start time,
-  this wake-up is skipped. Other entries and the following days are not affected.
+  this wake-up is skipped, unless it is switched on via its power switch (see below). Other entries and the following
+  days are not affected.
 - A failed wake-up (e.g. machine busy) is repeated after 1 min, at most 3 times.
 - "keep warm" wakes the machine at most every 30 s. If you put the machine to sleep via `status.awake` during the
   window, keeping warm is paused until the end of the window. The adapter cannot tell whether the machine was put to
@@ -151,6 +159,48 @@ The state `schedule.enabled` (see below) can be switched by your own script (e.g
 restarting the adapter. The switch in the settings only sets its initial value; changing the switch in the settings
 overrides the state.
 
+### Switching on via the power switch
+
+If the MARO is switched off at its power switch, its API is off as well. The adapter can then neither wake nor reach
+it, and a wake-up time is missed. The API cannot switch the machine on; only its power switch can.
+
+For this, the adapter can switch any data point in ioBroker before waking the machine. Behind it there is, for example,
+a device which presses the power switch of the machine mechanically, such as a SwitchBot Bot.
+
+**Sequence**
+1. At a wake-up time (or for a manual wake-up via `status.awake`, if switched on) the adapter checks whether the
+   machine is **certainly switched off** (see below).
+2. If so, it writes the configured value to the power switch data point.
+3. It waits 50 s until the machine has started. Then it tries to reach it every 5 s, for at most 3 minutes.
+4. As soon as it is reachable, it wakes it as usual.
+
+If it is not reachable after 3 minutes, the adapter writes a warning to the log.
+
+**When the power switch is used**
+
+Pressing the power switch of a *switched-on* MARO starts a 15 s countdown to switch it off. Therefore the adapter
+only uses the power switch if all three conditions are met:
+- **The machine was switched off at its power switch.** The adapter recognises this by how the connection ends: the
+  API stops (the machine answers HTTP 503) while the machine is still in the network for a moment, and only then it
+  disappears. During a WLAN dropout it disappears without this trace. The power switch is then **never** used.
+- **Before it was switched off, the machine was at rest:** asleep, ready, preheating or preheated.
+- **No firmware update was running.** According to the manufacturer, you switch the MARO on yourself after an update.
+
+If a condition is not met, e.g. after a power failure, the machine stays off. The adapter reports the reason in the log
+and in `info.powerSwitch`.
+
+**Further notes**
+- The adapter only switches on, never off. There is deliberately no value to reset the data point, because depending
+  on the device this could mean switching off.
+- The adapter cannot check whether the device really pressed the power switch. It only notices whether the machine
+  becomes reachable afterwards.
+- After a recognised switch-off the adapter tries to reach the machine every 10 s instead of up to 60 s, so it is also
+  noticed quickly after switching it on by hand. During WLAN dropouts the timings of the MARO library stay unchanged.
+
+The settings are in the tab "Power switch". The value to switch on can be chosen from the values of the data point
+(boolean, or a value list); otherwise it is entered and checked against the type of the data point. The options can
+only be chosen once data point and value are set.
+
 ### States
 
 | State | Type | Access | Description |
@@ -162,6 +212,8 @@ overrides the state.
 | `info.machineId` | string | R | ID of the machine (firmware 2.2.1 or newer) |
 | `info.appVersion` | string | R | version of the app of the machine (firmware 2.2.1 or newer) |
 | `info.osVersion` | string | R | version of the operating system of the machine (firmware 2.2.1 or newer) |
+| `info.switchedOff` | boolean | R | the machine was switched off at its power switch (recognised by the adapter) |
+| `info.powerSwitch` | string | R | switching on via the power switch: `ready`, `blockedStatus`, `blockedUpdate`, `notSwitchedOff`, `triggered`, `failed`, empty if the machine is on (see "Switching on via the power switch") |
 | `status.state` | string | R | status of the machine, plus `offline`, `error`, `unconfigured` set by the adapter |
 | `status.update` | string | R | firmware update of the machine: `downloading`, `ready` (installed once confirmed at the machine), `installing`, empty if none (firmware 2.2.1 or newer) |
 | `status.awake` | boolean | R/W | `true` = wake up/preheat, `false` = sleep (also `false` while the heating is off) |
@@ -257,6 +309,13 @@ and to the authors of two Home Assistant integrations, whose work helped a lot:
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### 0.5.0 (2026-12-19)
+* (brewtalist) switching on via the power switch: a data point of your choice (e.g. a device that presses the power switch) is used before a wake-up, only if the machine was certainly switched off at its power switch while at rest
+* (brewtalist) the adapter recognises when the machine is switched off at its power switch (new states info.switchedOff and info.powerSwitch) and then notices faster when it is switched on again
+* (brewtalist) the debug log no longer reports "event stream opened" for a rejected event stream
+* (brewtalist) README: link to the German documentation
+* (brewtalist) Admin 8.3.15 or newer is required
+
 ### 0.4.0 (2026-12-18)
 * (brewtalist) firmware 2.2.1: API v1 is used, with automatic fallback to the API of firmware 2.2.0
 * (brewtalist) firmware 2.2.1: live updates (server-sent events) instead of polling, timings as in the official MARO python library

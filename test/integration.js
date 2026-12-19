@@ -516,6 +516,143 @@ tests.integration(path.join(__dirname, '..'), {
             });
         });
 
+        suite('Power switch', getHarness => {
+            let harness;
+            const POWER = '0_userdata.0.maroPower';
+            const st = async id => (await harness.states.getStateAsync(`${NS}.${id}`)) || {};
+            const ask = (cmd, msg) => new Promise(resolve => harness.sendTo(NS, cmd, msg, resolve));
+
+            before(async function () {
+                this.timeout(60000);
+                sim.reset();
+                sim.status = 'idle';
+                harness = getHarness();
+                await harness.objects.setObjectAsync(POWER, {
+                    type: 'state',
+                    common: {
+                        name: 'power switch',
+                        type: 'boolean',
+                        role: 'button',
+                        read: true,
+                        write: true,
+                        states: { true: 'press', false: 'release' },
+                    },
+                    native: {},
+                });
+                await harness.objects.setObjectAsync('0_userdata.0.readOnly', {
+                    type: 'state',
+                    common: { name: 'read only', type: 'number', role: 'value', read: true, write: false },
+                    native: {},
+                });
+                await harness.changeAdapterConfig('maro', {
+                    common: { loglevel: 'debug' },
+                    native: {
+                        ...baseNative(),
+                        powerSwitchOid: POWER,
+                        powerSwitchValue: 'true',
+                        powerSwitchSchedule: false,
+                        powerSwitchManual: true,
+                    },
+                });
+                await harness.startAdapterAndWait(true);
+            });
+
+            it('offers the values of the data point and checks the value in the settings', async function () {
+                this.timeout(20000);
+                expect(
+                    harness.hasLog(/Power switch 0_userdata\.0\.maroPower = true is used for manual wake-ups/, 'info'),
+                ).to.equal(true);
+                const values = await ask('powerSwitchValues', { oid: POWER });
+                expect(values).to.deep.equal([
+                    { value: 'true', label: 'true (press)', noTranslation: true },
+                    { value: 'false', label: 'false (release)', noTranslation: true },
+                ]);
+                expect(await ask('powerSwitchValues', { oid: '' })).to.deep.equal({});
+                const ok = await ask('powerSwitchInfo', { oid: POWER, value: 'true' });
+                expect(ok.text).to.match(/boolean.*button.*true/);
+                expect(ok.style.color).to.equal('#2e7d32');
+                const missing = await ask('powerSwitchInfo', { oid: POWER, value: '' });
+                expect(missing.style.color).to.equal('#e65100');
+                const readOnly = await ask('powerSwitchInfo', { oid: '0_userdata.0.readOnly', value: '1' });
+                expect(readOnly.style.color).to.equal('#d32f2f');
+                const own = await ask('powerSwitchInfo', { oid: `${NS}.status.awake`, value: 'true' });
+                expect(own.style.color).to.equal('#d32f2f');
+            });
+
+            it('does not press the power switch after a WLAN dropout', async function () {
+                this.timeout(120000);
+                await waitFor(async () => (await st('info.connection')).val === true, 15000, 'connected');
+                harness.clearLogs();
+                await sim.leaveNetwork();
+                await waitFor(async () => (await st('info.connection')).val === false, 60000, 'offline');
+                await harness.states.setStateAsync(`${NS}.status.awake`, true, false);
+                await waitFor(
+                    async () => harness.hasLog(/Power switch not pressed \(manual wake-up\)/, 'warn'),
+                    10000,
+                    'power switch refused',
+                );
+                expect((await st('info.powerSwitch')).val).to.equal('notSwitchedOff');
+                expect((await st('info.switchedOff')).val).to.equal(false);
+                expect((await harness.states.getStateAsync(POWER))?.val).to.not.equal(true);
+                await sim.backInNetwork('idle');
+                await waitFor(async () => (await st('info.connection')).val === true, 70000, 'back');
+                expect((await st('info.powerSwitch')).val).to.equal('');
+            });
+
+            it('detects the switch-off and switches the machine on for a manual wake-up', async function () {
+                this.timeout(240000);
+                harness.clearLogs();
+                await sim.powerOff();
+                await waitFor(async () => (await st('info.switchedOff')).val === true, 90000, 'switch-off detected');
+                expect((await st('info.powerSwitch')).val).to.equal('ready');
+                expect(
+                    harness.hasLog(/Machine switched off at its power switch \(last status idle\)/, 'info'),
+                ).to.equal(true);
+                await waitFor(async () => (await st('info.connection')).val === false, 60000, 'offline');
+
+                const pressedAt = Date.now();
+                await harness.states.setStateAsync(`${NS}.status.awake`, true, false);
+                await waitFor(async () => (await harness.states.getStateAsync(POWER))?.val === true, 10000, 'pressed');
+                expect((await harness.states.getStateAsync(POWER)).ack).to.equal(false);
+                expect((await st('info.powerSwitch')).val).to.equal('triggered');
+                await sleep(5000);
+                await sim.backInNetwork('sleeping');
+                await waitFor(async () => (await st('info.connection')).val === true, 90000, 'reachable again');
+                // reached at the earliest 50 s after pressing the power switch
+                expect(Date.now() - pressedAt).to.be.at.least(49000);
+                await waitFor(async () => sim.status === 'preheated', 15000, 'woken up');
+                expect((await st('status.awake')).val).to.equal(true);
+                expect((await st('info.switchedOff')).val).to.equal(false);
+                expect((await st('info.powerSwitch')).val).to.equal('');
+                expect(harness.hasLog(/Machine reachable \d+ s after pressing its power switch/, 'info')).to.equal(
+                    true,
+                );
+                expect(harness.getLogs('warn')).to.have.length(0);
+            });
+
+            it('does not press the power switch after switching off while busy', async function () {
+                this.timeout(150000);
+                harness.clearLogs();
+                await harness.states.setStateAsync(POWER, false, true);
+                sim.status = 'cleaning';
+                await waitFor(async () => (await st('status.state')).val === 'cleaning', 10000, 'cleaning');
+                await sim.powerOff();
+                await waitFor(async () => (await st('info.switchedOff')).val === true, 90000, 'switch-off detected');
+                expect((await st('info.powerSwitch')).val).to.equal('blockedStatus');
+                await waitFor(async () => (await st('info.connection')).val === false, 60000, 'offline');
+                await harness.states.setStateAsync(`${NS}.status.awake`, true, false);
+                await waitFor(
+                    async () =>
+                        harness.hasLog(/Power switch not pressed \(manual wake-up\): switched off while busy/, 'warn'),
+                    10000,
+                    'refused',
+                );
+                expect((await harness.states.getStateAsync(POWER)).val).to.equal(false);
+                await harness.stopAdapter();
+                await sim.backInNetwork('idle');
+            });
+        });
+
         suite('Brew already running at start', getHarness => {
             it('does not count a brew whose start was not observed', async function () {
                 this.timeout(60000);

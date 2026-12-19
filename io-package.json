@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "maro",
-        "version": "0.4.0",
+        "version": "0.5.0",
         "news": {
+            "0.5.0": {
+                "en": "Switching on via the power switch (e.g. a device that presses it) before a wake-up, only if the machine was certainly switched off at its power switch; new states info.switchedOff and info.powerSwitch; link to the German documentation; Admin 8.3.15 or newer required",
+                "de": "Einschalten über den Netzschalter (z. B. ein Gerät, welches ihn drückt) vor dem Wecken, nur wenn die Maschine sicher an ihrem Netzschalter ausgeschaltet wurde; neue Datenpunkte info.switchedOff und info.powerSwitch; Link zur deutschen Dokumentation; Admin 8.3.15 oder neuer erforderlich",
+                "ru": "Включение сетевым выключателем (например, устройством, которое его нажимает) перед пробуждением, только если кофемашина точно была выключена сетевым выключателем; новые состояния info.switchedOff и info.powerSwitch; ссылка на немецкую документацию; требуется Admin 8.3.15 или новее",
+                "pt": "Ligar pelo interruptor de energia (por exemplo, um dispositivo que o pressiona) antes de uma ativação, apenas se a máquina tiver sido comprovadamente desligada no interruptor; novos estados info.switchedOff e info.powerSwitch; link para a documentação em alemão; é necessário o Admin 8.3.15 ou mais recente",
+                "nl": "Inschakelen via de aan/uit-schakelaar (bijv. een apparaat dat erop drukt) vóór het wekken, alleen als de machine zeker met haar aan/uit-schakelaar is uitgeschakeld; nieuwe datapunten info.switchedOff en info.powerSwitch; link naar de Duitse documentatie; Admin 8.3.15 of nieuwer vereist",
+                "fr": "Allumage par l'interrupteur d'alimentation (p. ex. un appareil qui appuie dessus) avant un réveil, uniquement si la machine a été éteinte avec certitude par son interrupteur ; nouveaux états info.switchedOff et info.powerSwitch ; lien vers la documentation en allemand ; Admin 8.3.15 ou plus récent requis",
+                "it": "Accensione tramite l'interruttore di alimentazione (ad es. un dispositivo che lo preme) prima di un risveglio, solo se la macchina è stata sicuramente spenta con l'interruttore; nuovi stati info.switchedOff e info.powerSwitch; link alla documentazione in tedesco; è richiesto Admin 8.3.15 o successivo",
+                "es": "Encendido mediante el interruptor de encendido (p. ej. un dispositivo que lo pulsa) antes de una activación, solo si la máquina se apagó con seguridad con su interruptor; nuevos estados info.switchedOff e info.powerSwitch; enlace a la documentación en alemán; se requiere Admin 8.3.15 o posterior",
+                "pl": "Włączanie wyłącznikiem zasilania (np. urządzeniem, które go naciska) przed wybudzeniem, tylko jeśli ekspres na pewno został wyłączony wyłącznikiem zasilania; nowe stany info.switchedOff i info.powerSwitch; link do dokumentacji w języku niemieckim; wymagany Admin 8.3.15 lub nowszy",
+                "uk": "Увімкнення мережевим вимикачем (наприклад, пристроєм, що його натискає) перед пробудженням, лише якщо кавомашину точно вимкнули мережевим вимикачем; нові стани info.switchedOff та info.powerSwitch; посилання на німецьку документацію; потрібен Admin 8.3.15 або новіший",
+                "zh-cn": "唤醒前可通过电源开关开机（例如按下开关的设备），但仅在确定咖啡机是通过电源开关关闭时才会执行；新增状态 info.switchedOff 和 info.powerSwitch；德语文档链接；需要 Admin 8.3.15 或更高版本"
+            },
             "0.4.0": {
                 "en": "Firmware 2.2.1: API v1 with live updates instead of polling (fallback to firmware 2.2.0); certificate verified via the MARO Root CA; new states for API, machine info and firmware update; Admin 8.0.9 or newer required",
                 "de": "Firmware 2.2.1: API v1 mit Live-Updates statt Abfrage (Rückfall auf Firmware 2.2.0); Zertifikatsprüfung über die MARO Root CA; neue Datenpunkte für API, Maschineninfo und Firmware-Update; Admin 8.0.9 oder neuer erforderlich",
@@ -80,19 +93,6 @@
                 "pl": "Wersje są publikowane automatycznie z GitHub z npm provenance; starsze wpisy dziennika zmian przeniesiono do CHANGELOG_OLD.md; bez zmian funkcjonalnych",
                 "uk": "Версії публікуються автоматично з GitHub з npm provenance; старі записи журналу змін перенесено до CHANGELOG_OLD.md; без функціональних змін",
                 "zh-cn": "版本通过 npm 来源证明从 GitHub 自动发布；较早的更新日志条目已移至 CHANGELOG_OLD.md；无功能变更"
-            },
-            "0.3.0": {
-                "en": "Adapter renamed from maro-community to maro (npm package iobroker.maro). Existing installations: install maro, enter the settings again, then remove maro-community.",
-                "de": "Adapter von maro-community in maro umbenannt (npm-Paket iobroker.maro). Bestehende Installationen: maro installieren, Einstellungen neu eintragen, danach maro-community entfernen.",
-                "ru": "Адаптер переименован из maro-community в maro (npm-пакет iobroker.maro). Существующие установки: установите maro, заново введите настройки, затем удалите maro-community.",
-                "pt": "Adaptador renomeado de maro-community para maro (pacote npm iobroker.maro). Instalações existentes: instale o maro, insira as configurações novamente e depois remova o maro-community.",
-                "nl": "Adapter hernoemd van maro-community naar maro (npm-pakket iobroker.maro). Bestaande installaties: installeer maro, voer de instellingen opnieuw in en verwijder daarna maro-community.",
-                "fr": "Adaptateur renommé de maro-community en maro (paquet npm iobroker.maro). Installations existantes : installez maro, saisissez à nouveau les paramètres, puis supprimez maro-community.",
-                "it": "Adattatore rinominato da maro-community a maro (pacchetto npm iobroker.maro). Installazioni esistenti: installare maro, reinserire le impostazioni e poi rimuovere maro-community.",
-                "es": "Adaptador renombrado de maro-community a maro (paquete npm iobroker.maro). Instalaciones existentes: instale maro, vuelva a introducir la configuración y después elimine maro-community.",
-                "pl": "Adapter przemianowany z maro-community na maro (pakiet npm iobroker.maro). Istniejące instalacje: zainstaluj maro, wprowadź ponownie ustawienia, a następnie usuń maro-community.",
-                "uk": "Адаптер перейменовано з maro-community на maro (npm-пакет iobroker.maro). Наявні встановлення: встановіть maro, знову введіть налаштування, потім видаліть maro-community.",
-                "zh-cn": "适配器已从 maro-community 重命名为 maro（npm 包 iobroker.maro）。现有安装：安装 maro，重新输入设置，然后删除 maro-community。"
             }
         },
         "titleLang": {
@@ -156,7 +156,7 @@
         ],
         "globalDependencies": [
             {
-                "admin": ">=8.0.9"
+                "admin": ">=8.3.15"
             }
         ],
         "messagebox": true,
@@ -177,7 +177,11 @@
         "pollFaultSec": 30,
         "minBrewSec": 5,
         "scheduleEnabled": false,
-        "schedule": []
+        "schedule": [],
+        "powerSwitchOid": "",
+        "powerSwitchValue": "",
+        "powerSwitchSchedule": false,
+        "powerSwitchManual": false
     },
     "encryptedNative": [
         "token"
