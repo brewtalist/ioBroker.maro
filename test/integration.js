@@ -596,7 +596,8 @@ tests.integration(path.join(__dirname, '..'), {
                 expect((await harness.states.getStateAsync(POWER))?.val).to.not.equal(true);
                 await sim.backInNetwork('idle');
                 await waitFor(async () => (await st('info.connection')).val === true, 70000, 'back');
-                expect((await st('info.powerSwitch')).val).to.equal('');
+                // cleared right after info.connection
+                await waitFor(async () => (await st('info.powerSwitch')).val === '', 5000, 'info.powerSwitch cleared');
             });
 
             it('detects the switch-off and switches the machine on for a manual wake-up', async function () {
@@ -605,16 +606,18 @@ tests.integration(path.join(__dirname, '..'), {
                 await sim.powerOff();
                 await waitFor(async () => (await st('info.powerSwitch')).val === 'ready', 90000, 'switch-off detected');
                 expect((await st('info.switchedOff')).val).to.equal(true);
-                expect(
-                    harness.hasLog(/Machine switched off at its power switch \(last status idle\)/, 'info'),
-                ).to.equal(true);
+                await waitFor(
+                    async () => harness.hasLog(/Machine switched off at its power switch \(last status idle\)/, 'info'),
+                    5000,
+                    'log line',
+                );
                 await waitFor(async () => (await st('info.connection')).val === false, 60000, 'offline');
 
                 const pressedAt = Date.now();
                 await harness.states.setStateAsync(`${NS}.status.awake`, true, false);
                 await waitFor(async () => (await harness.states.getStateAsync(POWER))?.val === true, 10000, 'pressed');
                 expect((await harness.states.getStateAsync(POWER)).ack).to.equal(false);
-                expect((await st('info.powerSwitch')).val).to.equal('triggered');
+                await waitFor(async () => (await st('info.powerSwitch')).val === 'triggered', 5000, 'triggered');
                 await sleep(5000);
                 await sim.backInNetwork('sleeping');
                 await waitFor(async () => (await st('info.connection')).val === true, 90000, 'reachable again');
