@@ -603,8 +603,8 @@ tests.integration(path.join(__dirname, '..'), {
                 this.timeout(240000);
                 harness.clearLogs();
                 await sim.powerOff();
-                await waitFor(async () => (await st('info.switchedOff')).val === true, 90000, 'switch-off detected');
-                expect((await st('info.powerSwitch')).val).to.equal('ready');
+                await waitFor(async () => (await st('info.powerSwitch')).val === 'ready', 90000, 'switch-off detected');
+                expect((await st('info.switchedOff')).val).to.equal(true);
                 expect(
                     harness.hasLog(/Machine switched off at its power switch \(last status idle\)/, 'info'),
                 ).to.equal(true);
@@ -621,7 +621,8 @@ tests.integration(path.join(__dirname, '..'), {
                 // reached at the earliest 50 s after pressing the power switch
                 expect(Date.now() - pressedAt).to.be.at.least(49000);
                 await waitFor(async () => sim.status === 'preheated', 15000, 'woken up');
-                expect((await st('status.awake')).val).to.equal(true);
+                // the adapter writes status.awake a few ms after the machine answered the command
+                await waitFor(async () => (await st('status.awake')).val === true, 5000, 'status.awake');
                 expect((await st('info.switchedOff')).val).to.equal(false);
                 expect((await st('info.powerSwitch')).val).to.equal('');
                 expect(harness.hasLog(/Machine reachable \d+ s after pressing its power switch/, 'info')).to.equal(
@@ -637,8 +638,12 @@ tests.integration(path.join(__dirname, '..'), {
                 sim.status = 'cleaning';
                 await waitFor(async () => (await st('status.state')).val === 'cleaning', 10000, 'cleaning');
                 await sim.powerOff();
-                await waitFor(async () => (await st('info.switchedOff')).val === true, 90000, 'switch-off detected');
-                expect((await st('info.powerSwitch')).val).to.equal('blockedStatus');
+                await waitFor(
+                    async () => (await st('info.powerSwitch')).val === 'blockedStatus',
+                    90000,
+                    'switch-off detected',
+                );
+                expect((await st('info.switchedOff')).val).to.equal(true);
                 await waitFor(async () => (await st('info.connection')).val === false, 60000, 'offline');
                 await harness.states.setStateAsync(`${NS}.status.awake`, true, false);
                 await waitFor(
