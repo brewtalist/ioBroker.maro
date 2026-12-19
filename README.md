@@ -10,6 +10,8 @@
 
 ## MARO Model 1 adapter for ioBroker
 
+**Deutsch:** [Dokumentation auf Deutsch](https://github.com/brewtalist/ioBroker.maro/blob/main/doc/de/README.md)
+
 > This is my very first ioBroker adapter. Feedback and bug reports are very welcome.
 
 Connects a [**MARO Model 1**](https://maro.coffee/en/products/maro-model-1) espresso machine via its **local REST API** (firmware 2.2.0 or newer) to ioBroker.
