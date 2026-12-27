@@ -34,7 +34,9 @@ jobs:
           type-checking: true
           lint: true
 
-  # Runs adapter tests on all supported node versions and OSes
+  # Runs adapter tests on all supported node versions on Linux and Windows.
+  # macOS is not required by the repository checker and its runners were often not available,
+  # which blocked the deploy job; so it is not tested.
   adapter-tests:
     if: contains(github.event.head_commit.message, '[skip ci]') == false
     needs: [check-and-lint]
@@ -43,7 +45,7 @@ jobs:
     strategy:
       matrix:
         node-version: [22.x, 24.x, 26.x]
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
 
     steps:
       - uses: ioBroker/testing-action-adapter@v1
