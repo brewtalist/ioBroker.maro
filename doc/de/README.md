@@ -4,6 +4,8 @@
 
 ## MARO Model 1 Adapter für ioBroker
 
+**Siehe auch:** [Übersicht und Änderungsprotokoll](https://github.com/brewtalist/ioBroker.maro/blob/main/README.md) | [English documentation](https://github.com/brewtalist/ioBroker.maro/blob/main/doc/en/README.md)
+
 > Dies ist mein allererster ioBroker-Adapter. Rückmeldungen und Fehlerberichte sind sehr willkommen.
 
 Bindet die Espressomaschine [**MARO Model 1**](https://maro.coffee/en/products/maro-model-1) über ihre **lokale REST-API** (Firmware 2.2.0 oder neuer) an ioBroker an.
@@ -17,7 +19,7 @@ der MARO-Cloud und eine Internetverbindung werden (vorerst) nicht genutzt.
 >
 > Die Nutzung erfolgt auf eigene Verantwortung. Der Adapter wurde nach bestem Wissen sorgfältig entwickelt und getestet
 > und verwendet nur die dokumentierte lokale API der Maschine. Er wird jedoch ohne jede Gewährleistung bereitgestellt
-> (siehe [Lizenz](../../README.md#license)). Soweit gesetzlich zulässig, übernimmt der Autor keine Haftung für Schäden
+> (siehe [Lizenz](https://github.com/brewtalist/ioBroker.maro/blob/main/README.md#license)). Soweit gesetzlich zulässig, übernimmt der Autor keine Haftung für Schäden
 > an der Maschine, an anderen Geräten oder Daten sowie für sonstige Folgen der Nutzung.
 
 ### Was der Adapter kann
@@ -32,8 +34,8 @@ der MARO-Cloud und eine Internetverbindung werden (vorerst) nicht genutzt.
 - Weckzeiten: heizt die Maschine zu festen Zeiten aus dem Standby vor, schaltet auf Wunsch die Tassenheizung ein, hält
   sie auf Wunsch 10–60 Minuten warm und legt sie danach wieder schlafen
 - „Ausgeschaltet“, „Fehler“ und „nicht konfiguriert“ erkennen
-- Die Maschine über ihren Netzschalter einschalten, mit einem Gerät deiner Wahl (siehe „Einschalten über den
-  Netzschalter“)
+- Die Maschine über ihren Netzschalter einschalten, mit einem Gerät deiner Wahl (siehe
+  [„Einschalten über den Netzschalter“](#einschalten-über-den-netzschalter))
 - Das TLS-Zertifikat der Maschine gegen die MARO Root CA prüfen, **bevor** der API-Token (dein Zugangsschlüssel)
   gesendet wird
 
@@ -356,4 +358,6 @@ sowie an die Autoren zweier Home-Assistant-Integrationen, deren Arbeit sehr geho
 - [Zaunei/hass_integration_maro_community](https://github.com/Zaunei/hass_integration_maro_community): der rein lokale
   Ansatz und die Idee, ein unbekanntes Zertifikat vom Benutzer bestätigen zu lassen.
 
-Änderungsprotokoll und Lizenz stehen im englischen [README](../../README.md).
+### Änderungsprotokoll
+
+Das Änderungsprotokoll steht in der [Übersicht](https://github.com/brewtalist/ioBroker.maro/blob/main/README.md#changelog).

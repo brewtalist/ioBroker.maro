@@ -161,7 +161,7 @@
         ],
         "messagebox": true,
         "docs": {
-            "en": "README.md",
+            "en": "doc/en/README.md",
             "de": "doc/de/README.md"
         }
     },
