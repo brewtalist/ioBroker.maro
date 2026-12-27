@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "maro",
-        "version": "0.5.0",
+        "version": "0.6.0",
         "news": {
+            "0.6.0": {
+                "en": "Firmware 2.2.2: cup tray heating (switch on/off, temperature, in the wake-up schedule with restore afterwards), preheating progress, active profile with every status. Greyed out before firmware 2.2.2. Clearer texts for the power switch.",
+                "de": "Firmware 2.2.2: Tassenheizung (an/aus, Temperatur, in den Weckzeiten mit anschließendem Zurückstellen), Aufheiz-Fortschritt, aktives Profil mit jedem Status. Vor Firmware 2.2.2 ausgegraut. Klarere Texte für den Netzschalter.",
+                "ru": "Прошивка 2.2.2: подогрев чашек (вкл./выкл., температура, в расписании пробуждения с последующим восстановлением), ход прогрева, активный профиль с каждым статусом. До прошивки 2.2.2 недоступно. Более понятные тексты для сетевого выключателя.",
+                "pt": "Firmware 2.2.2: aquecimento de chávenas (ligar/desligar, temperatura, no horário de ativação com reposição posterior), progresso do pré-aquecimento, perfil ativo em cada estado. Indisponível antes do firmware 2.2.2. Textos mais claros para o interruptor de energia.",
+                "nl": "Firmware 2.2.2: kopjesverwarming (aan/uit, temperatuur, in het wekschema met herstel achteraf), voortgang van het opwarmen, actief profiel bij elke status. Uitgegrijsd vóór firmware 2.2.2. Duidelijkere teksten voor de aan/uit-schakelaar.",
+                "fr": "Firmware 2.2.2 : chauffe-tasses (marche/arrêt, température, dans la programmation du réveil avec rétablissement ensuite), progression du préchauffage, profil actif à chaque état. Grisé avant le firmware 2.2.2. Textes plus clairs pour l'interrupteur d'alimentation.",
+                "it": "Firmware 2.2.2: scaldatazze (acceso/spento, temperatura, negli orari di risveglio con ripristino successivo), avanzamento del preriscaldamento, profilo attivo a ogni stato. Disattivato prima del firmware 2.2.2. Testi più chiari per l'interruttore di alimentazione.",
+                "es": "Firmware 2.2.2: calientatazas (encender/apagar, temperatura, en el horario de activación con restablecimiento posterior), progreso del precalentamiento, perfil activo con cada estado. Desactivado antes del firmware 2.2.2. Textos más claros para el interruptor de encendido.",
+                "pl": "Firmware 2.2.2: podgrzewanie filiżanek (wł./wył., temperatura, w harmonogramie wybudzania z późniejszym przywróceniem), postęp nagrzewania, aktywny profil z każdym statusem. Niedostępne przed firmware 2.2.2. Czytelniejsze teksty dla wyłącznika zasilania.",
+                "uk": "Прошивка 2.2.2: підігрів чашок (увімк./вимк., температура, у розкладі пробудження з подальшим відновленням), хід прогріву, активний профіль з кожним статусом. Недоступно до прошивки 2.2.2. Зрозуміліші тексти для мережевого вимикача.",
+                "zh-cn": "固件 2.2.2：暖杯加热（开/关、温度，可在唤醒计划中使用并在之后恢复）、预热进度、每次状态更新时的当前配置文件。固件 2.2.2 之前不可用（灰显）。电源开关的说明文字更清晰。"
+            },
             "0.5.0": {
                 "en": "Switching on via the power switch (e.g. a device that presses it) before a wake-up, only if the machine was certainly switched off at its power switch; new states info.switchedOff and info.powerSwitch; link to the German documentation; Admin 8.3.15 or newer required",
                 "de": "Einschalten über den Netzschalter (z. B. ein Gerät, welches ihn drückt) vor dem Wecken, nur wenn die Maschine sicher an ihrem Netzschalter ausgeschaltet wurde; neue Datenpunkte info.switchedOff und info.powerSwitch; Link zur deutschen Dokumentation; Admin 8.3.15 oder neuer erforderlich",
@@ -80,19 +93,6 @@
                 "pl": "Komunikaty okna ustawień (test połączenia, certyfikat) są wyświetlane we wszystkich językach ioBroker; nieoczekiwane błędy bazy danych podczas odpytywania są zapisywane w logu zamiast zatrzymywać adapter",
                 "uk": "Повідомлення діалогу налаштувань (перевірка підключення, сертифікат) відображаються всіма мовами ioBroker; неочікувані помилки бази даних під час опитування записуються в журнал, а не зупиняють адаптер",
                 "zh-cn": "设置对话框的消息（连接测试、证书）以 ioBroker 的所有语言显示; 轮询期间意外的数据库错误会被记录，而不会停止适配器"
-            },
-            "0.3.1": {
-                "en": "Releases are published automatically from GitHub with npm provenance; older changelog entries moved to CHANGELOG_OLD.md; no functional changes",
-                "de": "Versionen werden automatisch aus GitHub mit npm-Provenance veröffentlicht; ältere Changelog-Einträge nach CHANGELOG_OLD.md verschoben; keine funktionalen Änderungen",
-                "ru": "Версии публикуются автоматически из GitHub с npm provenance; старые записи журнала изменений перенесены в CHANGELOG_OLD.md; без функциональных изменений",
-                "pt": "As versões são publicadas automaticamente a partir do GitHub com npm provenance; entradas antigas do changelog movidas para CHANGELOG_OLD.md; sem alterações funcionais",
-                "nl": "Versies worden automatisch vanuit GitHub gepubliceerd met npm-provenance; oudere changelog-items verplaatst naar CHANGELOG_OLD.md; geen functionele wijzigingen",
-                "fr": "Les versions sont publiées automatiquement depuis GitHub avec la provenance npm ; anciennes entrées du journal déplacées dans CHANGELOG_OLD.md ; aucune modification fonctionnelle",
-                "it": "Le versioni vengono pubblicate automaticamente da GitHub con npm provenance; le voci più vecchie del changelog sono state spostate in CHANGELOG_OLD.md; nessuna modifica funzionale",
-                "es": "Las versiones se publican automáticamente desde GitHub con npm provenance; las entradas antiguas del registro de cambios se movieron a CHANGELOG_OLD.md; sin cambios funcionales",
-                "pl": "Wersje są publikowane automatycznie z GitHub z npm provenance; starsze wpisy dziennika zmian przeniesiono do CHANGELOG_OLD.md; bez zmian funkcjonalnych",
-                "uk": "Версії публікуються автоматично з GitHub з npm provenance; старі записи журналу змін перенесено до CHANGELOG_OLD.md; без функціональних змін",
-                "zh-cn": "版本通过 npm 来源证明从 GitHub 自动发布；较早的更新日志条目已移至 CHANGELOG_OLD.md；无功能变更"
             }
         },
         "titleLang": {
@@ -181,7 +181,9 @@
         "powerSwitchOid": "",
         "powerSwitchValue": "",
         "powerSwitchSchedule": false,
-        "powerSwitchManual": false
+        "powerSwitchManual": false,
+        "cupTrayTemperature": 42,
+        "cupTrayWake": "next"
     },
     "encryptedNative": [
         "token"

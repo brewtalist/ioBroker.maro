@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * ioBroker adapter for MARO Model 1 espresso machines (local REST API, firmware 2.2+).
+ * ioBroker adapter for MARO Model 1 espresso machines (local REST API, firmware 2.2+; cup tray from 2.2.2).
  * Unofficial, not affiliated with MARO Coffee Engineering GmbH.
  */
 
@@ -12,6 +12,7 @@ const { ScheduleRunner, normalizeEntries } = require('./lib/schedule');
 const { objectName } = require('./lib/objectNames');
 const { EventStreamRunner } = require('./lib/eventStream');
 const PS = require('./lib/powerSwitch');
+const CT = require('./lib/cupTray');
 
 /**
  * Profile as delivered by the API (fields are not validated).
@@ -650,6 +651,28 @@ class Maro extends utils.Adapter {
         /** @type {{valid: boolean, oid: string, value: ioBroker.StateValue, schedule: boolean, manual: boolean}} */
         this.powerCfg = { valid: false, oid: '', value: null, schedule: false, manual: false };
 
+        // cup tray heating, firmware 2.2.2 or newer (see lib/cupTray.js)
+        /** @type {{temperature: number, wake: string}} settings: temperature for switching it on, wake mode */
+        this.cupTrayCfg = { temperature: CT.CUP_TRAY_LIMITS.def, wake: CT.WAKE_MODES.next };
+        /** @type {boolean | null} the firmware reports the heaters (state info.cupTraySupported), null = unknown */
+        this.cupTraySupported = null;
+        /** @type {number | null} cup tray target of the last status, null = the machine cannot heat it now */
+        this.cupTrayCurrent = null;
+        /** @type {number | null} last known cup tray target (kept while the machine sleeps), null = unknown */
+        this.cupTrayKnown = null;
+        /** @type {number | null} last known temperature while switched on (cupTray.targetTemperature), null = unknown */
+        this.cupTrayLastTemp = null;
+        /** @type {{temperature: number, wake: boolean, source: string} | null} waits until the machine is reachable */
+        this.cupTrayPending = null;
+        /** requests to the cup tray in progress (the status does not overwrite the states meanwhile) */
+        this.cupTraySending = 0;
+        /** a pending request is being sent */
+        this.cupTrayFlushing = false;
+        /** value of cupTray.request */
+        this.cupTrayRequest = CT.REQUEST.none;
+        /** schedule entries with "cup tray: activate" */
+        this.cupTrayTerm = new CT.CupTrayTerm();
+
         this.on('ready', this.onReady.bind(this));
         this.on('stateChange', this.onStateChange.bind(this));
         this.on('message', this.onMessage.bind(this));
@@ -681,8 +704,15 @@ class Maro extends utils.Adapter {
             minBrewMs: clamp(cfg.minBrewSec, C.LIMITS.minBrewSec) * 1000,
         };
 
+        this.cupTrayCfg = {
+            temperature: CT.configTemperature(cfg.cupTrayTemperature),
+            wake: cfg.cupTrayWake === CT.WAKE_MODES.now ? CT.WAKE_MODES.now : CT.WAKE_MODES.next,
+        };
+
         await this.createObjects();
         this.subscribeStates('status.awake');
+        this.subscribeStates('cupTray.enabled');
+        this.subscribeStates('cupTray.targetTemperature');
         this.subscribeStates('profile.active');
         this.subscribeStates('brew.countReset');
         this.subscribeStates('schedule.enabled');
@@ -695,6 +725,7 @@ class Maro extends utils.Adapter {
         await this.setChanged('brew.running', false);
         const powerState = await this.getStateAsync('info.powerSwitch');
         this.powerCode = powerState && typeof powerState.val === 'string' ? powerState.val : '';
+        await this.restoreCupTrayRequest();
 
         // Up to 0.3.x the certificate of firmware 2.2 was pinned by default. It is issued by the MARO Root CA,
         // which is verified now, so this value no longer counts as a custom fingerprint.
@@ -963,7 +994,7 @@ class Maro extends utils.Adapter {
             return;
         }
         if (ev.event === 'status') {
-            if (!(await this.applyStatus(data && data.status))) {
+            if (!(await this.applyFullStatus(data))) {
                 await this.warnOnce('Events', 'status event without status value');
                 return;
             }
@@ -1268,6 +1299,9 @@ class Maro extends utils.Adapter {
                 void this.wakeAfterPowerOn().catch(e => this.logUnexpected('Power switch', e));
             }
         }
+        if (this.cupTrayPending) {
+            void this.flushCupTray().catch(e => this.logUnexpected('Cup tray', e));
+        }
     }
 
     /**
@@ -1322,6 +1356,9 @@ class Maro extends utils.Adapter {
         this.powerOnAt = 0;
         this.manualWakeUntil = 0;
         await this.setPowerCode('failed');
+        if (this.cupTrayRequest === CT.REQUEST.poweringOn) {
+            await this.setCupTrayRequest(CT.REQUEST.pending);
+        }
         this.log.warn(
             `Machine not reachable ${(T.bootWaitMs + T.fastWindowMs) / 1000} s after pressing its power switch. It is not pressed again before the machine was reachable.`,
         );
@@ -1342,7 +1379,7 @@ class Maro extends utils.Adapter {
                 if (this.stopping) {
                     return;
                 }
-                await this.applyStatus(res.status);
+                await this.applyFullStatus(res);
                 await this.writeAwake(!C.ASLEEP_STATUSES.includes(String(this.lastStatus)), true);
                 this.scheduleStatus();
                 this.log.info(`Command preheat executed after switching on, status ${res.status || '?'}`);
@@ -1409,6 +1446,8 @@ class Maro extends utils.Adapter {
                 void this.setStateAsync('schedule.skipNext', false, true).catch(e => this.logUnexpected('Schedule', e)),
             powerOn: this.powerCfg.schedule ? () => this.powerOn('wake-up schedule') : undefined,
             powerOnWaitMs: PS.POWER_TIMING.bootWaitMs + PS.POWER_TIMING.fastWindowMs,
+            cupTrayStart: (entry, label) => this.cupTrayScheduleStart(entry, label),
+            cupTrayEnd: async () => this.endCupTrayTermWindow(),
         });
         this.schedule.setEntries(entries);
         this.schedule.setEnabled(enabled);
@@ -1426,6 +1465,12 @@ class Maro extends utils.Adapter {
         }
         try {
             await this.schedule.tick();
+            const dropped = this.cupTrayTerm.expire();
+            if (dropped) {
+                this.log.info(
+                    `Schedule ${dropped}: cup tray heating not set, the machine did not report it within ${CT.TERM_WAIT_MS / 60000} min.`,
+                );
+            }
             await this.updateScheduleStates();
         } catch (e) {
             this.log.error(`Wake-up schedule failed unexpectedly: ${e.message}`);
@@ -1456,7 +1501,7 @@ class Maro extends utils.Adapter {
         if (this.stopping) {
             return;
         }
-        await this.applyStatus(res.status);
+        await this.applyFullStatus(res);
         this.scheduleStatus(); // poll with the interval of the new status
     }
 
@@ -1538,6 +1583,7 @@ class Maro extends utils.Adapter {
         const channels = [
             ['info', objectName('info')],
             ['status', objectName('status')],
+            ['cupTray', objectName('cupTray')],
             ['profile', objectName('profile')],
             ['brew', objectName('brew')],
             ['schedule', objectName('schedule')],
@@ -1646,6 +1692,16 @@ class Maro extends utils.Adapter {
                 },
             ],
             [
+                'info.cupTraySupported',
+                {
+                    name: objectName('info.cupTraySupported'),
+                    type: 'boolean',
+                    role: 'indicator',
+                    read: true,
+                    write: false,
+                },
+            ],
+            [
                 'status.state',
                 {
                     name: objectName('status.state'),
@@ -1689,6 +1745,66 @@ class Maro extends utils.Adapter {
                     read: true,
                     write: false,
                     def: false,
+                },
+            ],
+            [
+                'status.preheatProgress',
+                {
+                    name: objectName('status.preheatProgress'),
+                    type: 'number',
+                    role: 'value',
+                    unit: '%',
+                    min: 0,
+                    max: 100,
+                    read: true,
+                    write: false,
+                },
+            ],
+            [
+                'cupTray.enabled',
+                {
+                    name: objectName('cupTray.enabled'),
+                    type: 'boolean',
+                    role: 'switch.enable',
+                    read: true,
+                    write: true,
+                },
+            ],
+            [
+                'cupTray.targetTemperature',
+                {
+                    name: objectName('cupTray.targetTemperature'),
+                    type: 'number',
+                    role: 'level.temperature',
+                    unit: '°C',
+                    min: CT.CUP_TRAY_LIMITS.min,
+                    max: CT.CUP_TRAY_LIMITS.max,
+                    step: 1,
+                    read: true,
+                    write: true,
+                },
+            ],
+            [
+                'cupTray.heatingPossible',
+                {
+                    name: objectName('cupTray.heatingPossible'),
+                    type: 'boolean',
+                    role: 'indicator',
+                    read: true,
+                    write: false,
+                    def: false,
+                },
+            ],
+            [
+                'cupTray.request',
+                {
+                    name: objectName('cupTray.request'),
+                    type: 'number',
+                    role: 'value',
+                    read: true,
+                    write: false,
+                    def: CT.REQUEST.none,
+                    states: CT.REQUEST_LABELS,
                 },
             ],
             [
@@ -1970,7 +2086,7 @@ class Maro extends utils.Adapter {
             return;
         }
         this.adaptSlowFactor(Date.now() - t0);
-        if (!(await this.applyStatus(res.status))) {
+        if (!(await this.applyFullStatus(res))) {
             await this.goError('Status', new Error('Answer without status value'));
             return;
         }
@@ -2039,6 +2155,12 @@ class Maro extends utils.Adapter {
         await this.writeAwake(false);
         await this.setChanged('status.screenLocked', false);
         await this.setChanged('info.lastError', `Status: ${err.message}`);
+        this.cupTrayCurrent = null;
+        if (this.cupTraySupported) {
+            await this.setChanged('status.preheatProgress', null);
+            await this.setChanged('cupTray.heatingPossible', false);
+        }
+        this.endCupTrayTermAsleep();
     }
 
     /**
@@ -2136,6 +2258,25 @@ class Maro extends utils.Adapter {
         await this.writeAwake(!C.ASLEEP_STATUSES.includes(s));
         await this.setChanged('status.screenLocked', C.LOCKED_STATUSES.includes(s));
         await this.trackBrew(s, startObserved);
+        if (prev !== null && !C.ASLEEP_STATUSES.includes(prev) && C.ASLEEP_STATUSES.includes(s)) {
+            this.endCupTrayTermAsleep();
+        }
+        return true;
+    }
+
+    /**
+     * Writes a status answer or status event: the status and, from firmware 2.2.2, the heaters and the active
+     * profile.
+     *
+     * @param {unknown} data - Status object of the API ({status, update, machine})
+     * @returns {Promise<boolean>} false if it has no status value
+     */
+    async applyFullStatus(data) {
+        const d = /** @type {Record<string, unknown>} */ (data && typeof data === 'object' ? data : {});
+        if (!(await this.applyStatus(d.status))) {
+            return false;
+        }
+        await this.applyMachine(d);
         return true;
     }
 
@@ -2203,6 +2344,370 @@ class Maro extends utils.Adapter {
         this.brew = { active: false, start: 0, partial: false };
         await this.setChanged('brew.running', false);
         this.log.debug(`Brew not counted: ${reason}`);
+    }
+
+    // ------------------------------------------------------------------ cup tray heating (firmware 2.2.2)
+
+    /**
+     * Writes the heaters and the active profile of a status (firmware 2.2.2 or newer). Without them the firmware
+     * is older: the cup tray is not available.
+     *
+     * @param {Record<string, unknown>} data - Status object of the API
+     */
+    async applyMachine(data) {
+        const h = CT.parseMachine(data);
+        const supported = this.apiMode !== 'legacy' && h.supported;
+        if (supported !== this.cupTraySupported) {
+            if (supported) {
+                this.log.info('Cup tray heating available (firmware 2.2.2 or newer).');
+            } else {
+                this.log.info('Cup tray heating not available: MARO firmware 2.2.2 or newer required.');
+            }
+            this.cupTraySupported = supported;
+        }
+        await this.setChanged('info.cupTraySupported', supported);
+        if (!supported) {
+            this.cupTrayCurrent = null;
+            await this.setChanged('status.preheatProgress', null);
+            await this.setChanged('cupTray.heatingPossible', false);
+            const term = this.cupTrayTerm.cancel();
+            if (term) {
+                this.log.info(`Schedule ${term}: cup tray heating dropped, the firmware does not support it.`);
+            }
+            if (this.cupTrayPending) {
+                this.cupTrayPending = null;
+                await this.rejectCupTray('not sent, MARO firmware 2.2.2 or newer required');
+            }
+            return;
+        }
+        await this.setChanged('status.preheatProgress', h.preheat);
+        this.cupTrayCurrent = h.target;
+        await this.setChanged('cupTray.heatingPossible', h.target !== null);
+        if (h.target !== null) {
+            this.cupTrayKnown = h.target;
+            if (!this.cupTrayPending && !this.cupTraySending) {
+                await this.writeCupTrayStates(h.target, false);
+            }
+            this.cupTrayTermTarget(h.target);
+        }
+        if (h.activeProfile !== undefined) {
+            await this.applyActiveProfile(h.activeProfile);
+        }
+    }
+
+    /**
+     * Writes cupTray.enabled and cupTray.targetTemperature from a target temperature. Switched off, the
+     * temperature keeps its last value.
+     *
+     * @param {number | null} target - Target temperature in °C, 0 = off, null = unknown
+     * @param {boolean} force - Acknowledge even if unchanged (answer to a command)
+     */
+    async writeCupTrayStates(target, force) {
+        const write = (/** @type {string} */ id, /** @type {ioBroker.StateValue} */ val) =>
+            force ? this.setStateAsync(id, val, true) : this.setChanged(id, val);
+        if (target === null) {
+            await write('cupTray.enabled', null);
+            return;
+        }
+        await write('cupTray.enabled', target > 0);
+        if (target > 0) {
+            this.cupTrayLastTemp = target;
+            await write('cupTray.targetTemperature', target);
+        } else if (force) {
+            // switched off: an unacknowledged temperature gets back its last value
+            const st = await this.getStateAsync('cupTray.targetTemperature');
+            if (st && !st.ack) {
+                await this.setStateAsync('cupTray.targetTemperature', this.cupTrayLastTemp, true);
+            }
+        }
+    }
+
+    /**
+     * The active profile of the status (firmware 2.2.2): keeps profile.active up to date between the
+     * profile events.
+     *
+     * @param {string | null} id - Active profile, null = none
+     */
+    async applyActiveProfile(id) {
+        if (id === this.profileCache.active) {
+            return;
+        }
+        this.profileCache = { ...this.profileCache, active: id };
+        const p = this.profileCache.profiles.find(x => String(x.id) === id);
+        await this.setChanged('profile.active', id || '');
+        await this.setChanged('profile.activeName', p && p.name !== undefined && p.name !== null ? String(p.name) : '');
+    }
+
+    /**
+     * @param {number} value - Value of cupTray.request
+     */
+    async setCupTrayRequest(value) {
+        this.cupTrayRequest = value;
+        await this.setChanged('cupTray.request', value);
+    }
+
+    /**
+     * A request to the cup tray left over from before the restart (cupTray.enabled or targetTemperature written
+     * but not acknowledged): it is sent as soon as the machine is reachable.
+     */
+    async restoreCupTrayRequest() {
+        const req = await this.getStateAsync('cupTray.request');
+        const enabled = await this.getStateAsync('cupTray.enabled');
+        const temp = await this.getStateAsync('cupTray.targetTemperature');
+        const waiting = req && Number(req.val) > CT.REQUEST.none;
+        const last = temp && temp.ack ? CT.parseTemperature(temp.val) : null;
+        this.cupTrayLastTemp = last && 'value' in last ? last.value : null;
+        /** @type {{ts: number, temperature: number} | null} */
+        let wanted = null;
+        if (waiting && enabled && !enabled.ack && enabled.val !== null) {
+            wanted = { ts: enabled.ts, temperature: enabled.val ? this.cupTrayCfg.temperature : 0 };
+        }
+        if (waiting && temp && !temp.ack) {
+            const t = CT.parseTemperature(temp.val);
+            if ('value' in t && (!wanted || temp.ts > wanted.ts)) {
+                wanted = { ts: temp.ts, temperature: t.value };
+            }
+        }
+        if (wanted) {
+            this.cupTrayPending = { temperature: wanted.temperature, wake: false, source: 'request before restart' };
+            this.log.info(
+                `Cup tray heating ${wanted.temperature > 0 ? `${wanted.temperature} °C` : 'off'}: request from before the restart, sent as soon as the machine is reachable.`,
+            );
+            await this.setCupTrayRequest(CT.REQUEST.pending);
+        } else {
+            await this.setCupTrayRequest(CT.REQUEST.none);
+        }
+    }
+
+    /**
+     * cupTray.enabled was written.
+     *
+     * @param {ioBroker.StateValue} val - Wanted value
+     */
+    async commandCupTrayEnabled(val) {
+        const on = val === true || val === 'true' || val === 1 || val === '1';
+        this.cancelCupTrayTerm();
+        await this.requestCupTray(on ? this.cupTrayCfg.temperature : 0, {
+            wake: on && this.cupTrayCfg.wake === CT.WAKE_MODES.now,
+            source: 'manual',
+        });
+    }
+
+    /**
+     * cupTray.targetTemperature was written: sets the temperature and so switches the cup tray heating on.
+     *
+     * @param {ioBroker.StateValue} val - Wanted temperature
+     */
+    async commandCupTrayTemperature(val) {
+        const t = CT.parseTemperature(val);
+        if ('error' in t) {
+            await this.rejectCupTray(`invalid temperature, ${t.error}`);
+            return;
+        }
+        this.cancelCupTrayTerm();
+        await this.requestCupTray(t.value, { wake: false, source: 'manual' });
+    }
+
+    /** A manual change of the cup tray ends a running schedule entry without restoring */
+    cancelCupTrayTerm() {
+        const term = this.cupTrayTerm.cancel();
+        if (term) {
+            this.log.info(`Schedule ${term}: cup tray heating changed by command, not restored afterwards.`);
+        }
+    }
+
+    /**
+     * A command to the cup tray was not executed: reports it and writes the known values back.
+     *
+     * @param {string} msg - Reason
+     */
+    async rejectCupTray(msg) {
+        this.log.warn(`Cup tray heating: ${msg}`);
+        await this.setStateAsync('info.lastError', `Cup tray heating: ${msg}`, true);
+        await this.setCupTrayRequest(CT.REQUEST.none);
+        if (this.cupTrayKnown === null) {
+            await this.setStateAsync('cupTray.enabled', null, true);
+            const st = await this.getStateAsync('cupTray.targetTemperature');
+            if (st && !st.ack) {
+                await this.setStateAsync('cupTray.targetTemperature', this.cupTrayLastTemp, true);
+            }
+        } else {
+            await this.writeCupTrayStates(this.cupTrayKnown, true);
+        }
+    }
+
+    /**
+     * Sends a cup tray target to the machine; a value sent while it sleeps is used once it is woken up.
+     * Unreachable: kept until it is reachable again (switched on via its power switch first, if wanted and
+     * configured). With `wake` a sleeping machine is woken up afterwards.
+     *
+     * @param {number} temperature - Target temperature in °C, 0 = off
+     * @param {{wake: boolean, source: string}} opts - Wake up afterwards; origin for the log
+     */
+    async requestCupTray(temperature, opts) {
+        const what = temperature > 0 ? `${temperature} °C` : 'off';
+        if (this.stopping) {
+            return;
+        }
+        if (this.cupTraySupported === false) {
+            this.cupTrayPending = null;
+            await this.rejectCupTray(`${what} not sent, MARO firmware 2.2.2 or newer required`);
+            return;
+        }
+        if (this.mode === 'unconfigured' || this.mode === 'error' || !this.client) {
+            this.cupTrayPending = null;
+            await this.rejectCupTray(`${what} not sent, ${this.commandBlocker() || 'no client'}`);
+            return;
+        }
+        if (this.mode === 'offline') {
+            this.cupTrayPending = { temperature, wake: opts.wake, source: opts.source };
+            if (opts.wake && this.powerCfg.manual && (await this.powerOn('cup tray heating'))) {
+                await this.setCupTrayRequest(CT.REQUEST.poweringOn);
+                this.log.info(`Cup tray heating ${what}: machine is switched on via its power switch, sent then.`);
+            } else {
+                await this.setCupTrayRequest(CT.REQUEST.pending);
+                this.log.info(`Cup tray heating ${what}: machine not reachable, sent as soon as it is reachable.`);
+            }
+            return;
+        }
+        this.cupTraySending++;
+        let res;
+        try {
+            res = await this.client.setCupTray(temperature);
+        } catch (err) {
+            if (this.stopping) {
+                return;
+            }
+            if (err.kind === 'superseded') {
+                this.log.debug(`Cup tray heating ${what} replaced by a newer command before it was sent`);
+                return; // the newer command acknowledges the states
+            }
+            if (err.kind === 'unreachable') {
+                this.cupTrayPending = { temperature, wake: opts.wake, source: opts.source };
+                await this.setCupTrayRequest(CT.REQUEST.pending);
+                this.log.info(
+                    `Cup tray heating ${what}: machine not reachable (${err.message}), sent as soon as it is reachable.`,
+                );
+                return;
+            }
+            this.cupTrayPending = null;
+            await this.rejectCupTray(`${what} failed: ${err.kind === 'busy' ? 'machine busy (409)' : err.message}`);
+            return;
+        } finally {
+            this.cupTraySending--;
+        }
+        if (this.stopping) {
+            return;
+        }
+        this.cupTrayPending = null;
+        this.cupTrayKnown = temperature; // asleep the answer reports null, but the value is stored
+        await this.applyFullStatus(res);
+        await this.writeCupTrayStates(temperature, true);
+        this.log.info(`Cup tray heating ${what} (${opts.source}).`);
+        if (opts.wake && this.lastStatus === 'sleeping') {
+            await this.setCupTrayRequest(CT.REQUEST.waking);
+            try {
+                const r = await this.client.setAction('preheat');
+                if (this.stopping) {
+                    return;
+                }
+                await this.applyFullStatus(r);
+                await this.writeAwake(!C.ASLEEP_STATUSES.includes(String(this.lastStatus)), true);
+                this.scheduleStatus();
+                this.log.info(`Machine woken up for the cup tray heating, status ${r.status || '?'}`);
+            } catch (err) {
+                if (!this.stopping && err.kind !== 'superseded') {
+                    this.log.warn(
+                        `Cup tray heating set, but waking the machine failed: ${err.kind === 'busy' ? 'machine busy (409)' : err.message}`,
+                    );
+                }
+            }
+        }
+        await this.setCupTrayRequest(CT.REQUEST.none);
+    }
+
+    /** The machine is reachable again: sends a pending cup tray request */
+    async flushCupTray() {
+        const p = this.cupTrayPending;
+        if (!p || this.cupTrayFlushing || this.stopping || this.mode !== 'ok') {
+            return;
+        }
+        this.cupTrayFlushing = true;
+        try {
+            await this.requestCupTray(p.temperature, { wake: p.wake, source: `${p.source}, sent after reconnect` });
+        } finally {
+            this.cupTrayFlushing = false;
+        }
+    }
+
+    /**
+     * A schedule entry with "cup tray: activate" started (after its wake-up).
+     *
+     * @param {import('./lib/schedule').ScheduleEntry} entry - Entry
+     * @param {string} label - Description of the entry
+     */
+    async cupTrayScheduleStart(entry, label) {
+        if (this.cupTraySupported !== true) {
+            this.log.info(`Schedule ${label}: cup tray heating ignored, MARO firmware 2.2.2 or newer required.`);
+            return;
+        }
+        this.cupTrayTerm.begin(label, this.cupTrayCfg.temperature, entry.keepAwake);
+        if (this.mode === 'ok' && this.cupTrayCurrent !== null) {
+            this.cupTrayTermTarget(this.cupTrayCurrent);
+        } else {
+            this.log.debug(`Schedule ${label}: cup tray heating waits until the machine reports it.`);
+        }
+    }
+
+    /**
+     * The machine reported its cup tray target: a waiting schedule entry remembers it and sets its temperature.
+     *
+     * @param {number} target - Target temperature reported by the machine
+     */
+    cupTrayTermTarget(target) {
+        const term = this.cupTrayTerm.term;
+        const send = this.cupTrayTerm.onTarget(target);
+        if (term && send === null && !term.waiting && term.previous === target && target === term.temperature) {
+            this.log.debug(`Schedule ${term.label}: cup tray heating already at ${target} °C.`);
+        }
+        if (send !== null) {
+            void this.requestCupTray(send, { wake: false, source: `schedule ${term ? term.label : ''}`.trim() }).catch(
+                e => this.logUnexpected('Cup tray', e),
+            );
+        }
+    }
+
+    /**
+     * End of a schedule entry with "cup tray: activate": restores the previous setting unless it was changed by
+     * hand meanwhile.
+     *
+     * @param {{label: string, restore: number | null, changed: boolean} | null} r - Result of the term
+     */
+    finishCupTrayTerm(r) {
+        if (!r) {
+            return;
+        }
+        if (r.changed) {
+            this.log.info(`Schedule ${r.label}: cup tray heating was changed meanwhile, not restored.`);
+            return;
+        }
+        if (r.restore === null) {
+            this.log.debug(`Schedule ${r.label}: cup tray heating needs no restore.`);
+            return;
+        }
+        void this.requestCupTray(r.restore, { wake: false, source: `restored after schedule ${r.label}` }).catch(e =>
+            this.logUnexpected('Cup tray', e),
+        );
+    }
+
+    /** The machine fell asleep or became unreachable: ends a schedule entry without keep-warm window */
+    endCupTrayTermAsleep() {
+        this.finishCupTrayTerm(this.cupTrayTerm.machineAsleep(this.cupTrayKnown));
+    }
+
+    /** The keep-warm window of a schedule entry with "cup tray: activate" ended */
+    endCupTrayTermWindow() {
+        this.finishCupTrayTerm(this.cupTrayTerm.windowEnded(this.cupTrayKnown));
     }
 
     // ------------------------------------------------------------------ profiles
@@ -2305,6 +2810,10 @@ class Maro extends utils.Adapter {
         try {
             if (local === 'status.awake') {
                 await this.commandAwake(!!state.val);
+            } else if (local === 'cupTray.enabled') {
+                await this.commandCupTrayEnabled(state.val);
+            } else if (local === 'cupTray.targetTemperature') {
+                await this.commandCupTrayTemperature(state.val);
             } else if (local === 'profile.active') {
                 await this.commandProfile(state.val);
             } else if (local === 'brew.countReset') {
@@ -2360,7 +2869,7 @@ class Maro extends utils.Adapter {
             if (this.stopping) {
                 return;
             }
-            if (await this.applyStatus(res.status)) {
+            if (await this.applyFullStatus(res)) {
                 await this.writeAwake(!C.ASLEEP_STATUSES.includes(String(this.lastStatus)), true);
             } else {
                 await this.writeAwake(wanted, true);
@@ -2430,8 +2939,8 @@ class Maro extends utils.Adapter {
      * @param {boolean} on - Schedule on/off
      */
     async commandScheduleEnabled(on) {
-        if (this.schedule) {
-            this.schedule.setEnabled(on);
+        if (this.schedule && this.schedule.setEnabled(on)) {
+            this.endCupTrayTermWindow();
         }
         await this.setStateAsync('schedule.enabled', on, true);
         this.log.info(`Wake-up schedule ${on ? 'switched on' : 'switched off'}.`);

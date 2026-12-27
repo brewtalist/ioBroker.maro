@@ -66,10 +66,30 @@ describe('lib/maroClient', function () {
     describe('requests', () => {
         it('reads status and profiles', async () => {
             const c = client();
-            expect(await c.getStatus()).to.deep.equal({ status: 'idle', update: null });
+            expect(await c.getStatus()).to.deep.equal({
+                status: 'idle',
+                update: null,
+                machine: { heater: { cup_tray_target: 0, preheat_percent: null }, active_profile: '0/0/1' },
+            });
             const p = await c.getProfiles();
             expect(p.active).to.equal('0/0/1');
             expect(p.profiles).to.have.length(2);
+            c.destroy();
+        });
+
+        it('sets the cup tray (firmware 2.2.2) with its own queue key', async () => {
+            const c = client();
+            const res = await c.setCupTray(45);
+            expect(res.machine).to.deep.include({ active_profile: '0/0/1' });
+            expect(sim.cupTrayRequests).to.deep.equal([45]);
+            const body = JSON.parse(sim.log[sim.log.length - 1].body);
+            expect(body).to.deep.equal({ action: 'set_cup_tray', data: { temperature: 45 } });
+            // a waiting cup tray command does not replace a waiting wake-up command and is not replaced by one;
+            // the sleep command replaces the waiting preheat (same kind), the cup tray command survives
+            const results = await Promise.allSettled([c.setAction('preheat'), c.setCupTray(0), c.setAction('sleep')]);
+            expect(results.map(r => r.status)).to.deep.equal(['rejected', 'fulfilled', 'fulfilled']);
+            expect(/** @type {PromiseRejectedResult} */ (results[0]).reason.kind).to.equal('superseded');
+            expect(sim.cupTrayRequests).to.deep.equal([45, 0]);
             c.destroy();
         });
 
@@ -349,7 +369,11 @@ describe('lib/maroClient', function () {
             const { evs, ended, handle } = open(c);
             await until(() => evs.length >= 3);
             expect(evs[0]).to.equal('open');
-            expect(JSON.parse(evs[1].slice(7))).to.deep.equal({ status: 'idle', update: null });
+            expect(JSON.parse(evs[1].slice(7))).to.deep.equal({
+                status: 'idle',
+                update: null,
+                machine: { heater: { cup_tray_target: 0, preheat_percent: null }, active_profile: '0/0/1' },
+            });
             expect(evs[2]).to.match(/^profiles /);
             // requests keep working while the stream is open
             expect((await c.setAction('preheat')).status).to.equal('preheated');
