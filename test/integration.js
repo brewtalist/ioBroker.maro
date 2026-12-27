@@ -958,7 +958,12 @@ tests.integration(path.join(__dirname, '..'), {
                 sim.status = 'sleeping';
                 await waitFor(async () => sim.cupTray === 0, 10000, 'restored');
                 expect(sim.cupTrayRequests).to.deep.equal([46, 0]);
-                expect(harness.hasLog(/Cup tray heating off \(restored after schedule/, 'info')).to.equal(true);
+                // the simulator has the value before the adapter has the answer: wait for its log line
+                await waitFor(
+                    async () => harness.hasLog(/Cup tray heating off \(restored after schedule/, 'info'),
+                    5000,
+                    'restore logged',
+                );
                 await harness.stopAdapter();
             });
         });
