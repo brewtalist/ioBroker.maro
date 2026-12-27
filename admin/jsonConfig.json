@@ -493,6 +493,34 @@
                     "lg": 12,
                     "xl": 12
                 },
+                "_hintScheduleCupTray": {
+                    "type": "staticText",
+                    "text": "txtScheduleCupTray",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_hintScheduleCupTrayFirmware": {
+                    "type": "staticText",
+                    "text": "txtScheduleCupTrayFirmware",
+                    "dependsOnStates": {
+                        "cupTray": ".info.cupTraySupported"
+                    },
+                    "hidden": "_states.cupTray?.val === true",
+                    "style": {
+                        "color": "#e65100",
+                        "fontWeight": "bold"
+                    },
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
                 "schedule": {
                     "type": "table",
                     "newLine": true,
@@ -508,14 +536,14 @@
                             "type": "checkbox",
                             "attr": "enabled",
                             "title": "colEnabled",
-                            "width": "8%",
+                            "width": "7%",
                             "default": true
                         },
                         {
                             "type": "select",
                             "attr": "days",
                             "title": "colDays",
-                            "width": "18%",
+                            "width": "16%",
                             "default": "mon-fri",
                             "options": [
                                 {
@@ -564,7 +592,7 @@
                             "type": "timePicker",
                             "attr": "time",
                             "title": "colTime",
-                            "width": "16%",
+                            "width": "13%",
                             "default": "06:30:00",
                             "format": "HH:mm",
                             "views": ["hours", "minutes"],
@@ -575,17 +603,38 @@
                             "returnFormat": "HH:mm:ss"
                         },
                         {
+                            "type": "select",
+                            "attr": "cupTray",
+                            "title": "colCupTray",
+                            "width": "16%",
+                            "default": "machine",
+                            "dependsOnStates": {
+                                "cupTray": ".info.cupTraySupported"
+                            },
+                            "disabled": "_states.cupTray?.val !== true",
+                            "options": [
+                                {
+                                    "label": "optCupTrayMachine",
+                                    "value": "machine"
+                                },
+                                {
+                                    "label": "optCupTrayActivate",
+                                    "value": "activate"
+                                }
+                            ]
+                        },
+                        {
                             "type": "checkbox",
                             "attr": "keepAwake",
                             "title": "colKeepAwake",
-                            "width": "14%",
+                            "width": "12%",
                             "default": false
                         },
                         {
                             "type": "select",
                             "attr": "duration",
                             "title": "colDuration",
-                            "width": "16%",
+                            "width": "14%",
                             "default": 30,
                             "disabled": "!data.keepAwake",
                             "options": [
@@ -619,7 +668,7 @@
                             "type": "checkbox",
                             "attr": "sleepAfter",
                             "title": "colSleepAfter",
-                            "width": "18%",
+                            "width": "14%",
                             "default": false,
                             "disabled": "!data.keepAwake"
                         }
@@ -628,6 +677,117 @@
                 "_hintScheduleLock": {
                     "type": "staticText",
                     "text": "txtScheduleLock",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                }
+            }
+        },
+        "tabCupTray": {
+            "type": "panel",
+            "label": "tabCupTray",
+            "items": {
+                "_cupTrayFirmware": {
+                    "type": "staticText",
+                    "text": "txtCupTrayFirmware",
+                    "dependsOnStates": {
+                        "cupTray": ".info.cupTraySupported"
+                    },
+                    "hidden": "_states.cupTray?.val === true",
+                    "style": {
+                        "color": "#e65100",
+                        "fontWeight": "bold"
+                    },
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_cupTrayIntro": {
+                    "type": "staticText",
+                    "text": "txtCupTrayIntro",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "cupTrayTemperature": {
+                    "type": "number",
+                    "label": "lblCupTrayTemperature",
+                    "help": "hlpCupTrayTemperature",
+                    "min": 31,
+                    "max": 55,
+                    "step": 1,
+                    "unit": "°C",
+                    "default": 42,
+                    "dependsOnStates": {
+                        "cupTray": ".info.cupTraySupported"
+                    },
+                    "disabled": "_states.cupTray?.val !== true",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3
+                },
+                "cupTrayWake": {
+                    "type": "select",
+                    "label": "lblCupTrayWake",
+                    "default": "next",
+                    "dependsOnStates": {
+                        "cupTray": ".info.cupTraySupported"
+                    },
+                    "disabled": "_states.cupTray?.val !== true",
+                    "options": [
+                        {
+                            "label": "optCupTrayWakeNext",
+                            "value": "next"
+                        },
+                        {
+                            "label": "optCupTrayWakeNow",
+                            "value": "now"
+                        }
+                    ],
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_cupTrayChainNext": {
+                    "type": "staticText",
+                    "text": "txtCupTrayChainNext",
+                    "hidden": "data.cupTrayWake === 'now'",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_cupTrayChainNow": {
+                    "type": "staticText",
+                    "text": "txtCupTrayChainNow",
+                    "hidden": "data.cupTrayWake !== 'now' || !!(data.powerSwitchManual && (data.powerSwitchOid || '').trim() && data.powerSwitchValue !== undefined && data.powerSwitchValue !== null && String(data.powerSwitchValue).trim() !== '')",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_cupTrayChainNowPower": {
+                    "type": "staticText",
+                    "text": "txtCupTrayChainNowPower",
+                    "hidden": "!(data.cupTrayWake === 'now' && data.powerSwitchManual && (data.powerSwitchOid || '').trim() && data.powerSwitchValue !== undefined && data.powerSwitchValue !== null && String(data.powerSwitchValue).trim() !== '')",
                     "newLine": true,
                     "xs": 12,
                     "sm": 12,

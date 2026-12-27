@@ -4,6 +4,8 @@
  * Simulated MARO Model 1 for tests: HTTPS server with TLS 1.3 and the API endpoints of the OpenAPI
  * description. api "v1" behaves like firmware 2.2.1 (/api/v1/..., live updates as server-sent events, the
  * old paths answer 308), api "legacy" like firmware 2.2.0 (/api/status, /api/action, /api/profiles).
+ * With `heaters` (default true) the status carries "machine" and the action set_cup_tray exists, like firmware
+ * 2.2.2; without it the status is that of firmware 2.2.1.
  */
 
 const https = require('node:https');
@@ -55,11 +57,13 @@ class MaroSimulator {
      * @param {string} opts.token - Valid token
      * @param {{cert: string, key: string}} opts.certificate - Certificate of the server
      * @param {'v1'|'legacy'} [opts.api] - Firmware behaviour (default v1)
+     * @param {boolean} [opts.heaters] - Firmware 2.2.2: heaters in the status, set_cup_tray (default true)
      */
     constructor(opts) {
         this.token = opts.token;
         this.certificate = opts.certificate;
         this.initialApi = opts.api || 'v1';
+        this.initialHeaters = opts.heaters !== false;
         this.port = 0;
         /** @type {{server: import('node:net').Server, sockets: Set<import('node:net').Socket>} | null} machine left the network */
         this.hole = null;
@@ -79,6 +83,12 @@ class MaroSimulator {
         this.closeStreams();
         /** @type {'v1'|'legacy'} */
         this.api = this.initialApi;
+        /** firmware 2.2.2: heaters in the status, set_cup_tray */
+        this.heaters = this.initialHeaters;
+        /** stored cup tray target (°C, 0 = off); reported as null while the machine cannot heat it */
+        this.cupTray = 0;
+        /** @type {number[]} temperatures received with set_cup_tray */
+        this.cupTrayRequests = [];
         this.status = 'idle';
         /** @type {string | null} */
         this.update = null;
@@ -260,9 +270,31 @@ class MaroSimulator {
         }
     }
 
+    /** @returns {Record<string, unknown>} Status object as the API sends it */
+    statusBody() {
+        if (this.api !== 'v1') {
+            return { status: this.status };
+        }
+        if (!this.heaters) {
+            return { status: this.status, update: this.update };
+        }
+        const cannotHeat = ['sleeping', 'circulating', 'brewing', 'steaming', 'shutting_down'].includes(this.status);
+        return {
+            status: this.status,
+            update: this.update,
+            machine: {
+                heater: {
+                    cup_tray_target: cannotHeat ? null : this.cupTray,
+                    preheat_percent: this.status === 'preheating' ? 40 : null,
+                },
+                active_profile: this.active,
+            },
+        };
+    }
+
     /** Sends the status on all streams */
     sendStatus() {
-        this.broadcast('status', { status: this.status, update: this.update });
+        this.broadcast('status', this.statusBody());
     }
 
     /** Sends the profiles on all streams */
@@ -360,7 +392,7 @@ class MaroSimulator {
             this.streams.add(res);
             res.on('close', () => this.streams.delete(res));
             if (!this.silentStreams) {
-                res.write(`event: status\ndata: ${JSON.stringify({ status: this.status, update: this.update })}\n\n`);
+                res.write(`event: status\ndata: ${JSON.stringify(this.statusBody())}\n\n`);
                 res.write(
                     `event: profiles\ndata: ${JSON.stringify({ active: this.active, profiles: this.profiles })}\n\n`,
                 );
@@ -368,7 +400,7 @@ class MaroSimulator {
             return;
         }
         if (path === 'status' && req.method === 'GET') {
-            send(200, this.api === 'v1' ? { status: this.status, update: this.update } : { status: this.status });
+            send(200, this.statusBody());
             return;
         }
         if (path === 'profiles' && req.method === 'GET') {
@@ -385,8 +417,9 @@ class MaroSimulator {
                 return;
             }
             let action;
+            let data;
             try {
-                action = JSON.parse(body).action;
+                ({ action, data } = JSON.parse(body));
             } catch {
                 send(400, { error: 'bad body' });
                 return;
@@ -395,11 +428,20 @@ class MaroSimulator {
                 this.status = 'preheated';
             } else if (action === 'sleep') {
                 this.status = 'sleeping';
+            } else if (action === 'set_cup_tray' && this.api === 'v1' && this.heaters) {
+                const t = data && typeof data === 'object' ? Number(data.temperature) : NaN;
+                if (!Number.isFinite(t) || t > 55) {
+                    send(400, { error: 'implausible parameter' });
+                    return;
+                }
+                this.cupTrayRequests.push(t);
+                this.cupTray = t <= 30 ? 0 : Math.round(t);
+                this.sendStatus();
             } else {
                 send(400, { error: 'bad action' });
                 return;
             }
-            send(200, this.api === 'v1' ? { status: this.status, update: this.update } : { status: this.status });
+            send(200, this.statusBody());
             return;
         }
         if (path === 'profiles' && req.method === 'POST') {

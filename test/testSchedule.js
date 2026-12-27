@@ -18,6 +18,8 @@ function setup(rows, { status = 'sleeping', reachable = true, start = MON(6, 0),
         failSleep: false,
         skipConsumed: 0,
         logs: [],
+        /** @type {Array<string[]>} calls of the cup tray callbacks */
+        cup: [],
     };
     const runner = new S.ScheduleRunner({
         now: () => env.t,
@@ -47,6 +49,12 @@ function setup(rows, { status = 'sleeping', reachable = true, start = MON(6, 0),
         onSkipConsumed: () => env.skipConsumed++,
         powerOn,
         powerOnWaitMs,
+        cupTrayStart: async (entry, label) => {
+            env.cup.push(['start', label, env.machine.status]);
+        },
+        cupTrayEnd: async label => {
+            env.cup.push(['end', label]);
+        },
     });
     const { entries, problems } = S.normalizeEntries(rows);
     runner.setEntries(entries);
@@ -358,6 +366,83 @@ describe('lib/schedule', () => {
                 { days: 'mon', time: '06:45' },
             ]);
             expect(env.runner.view().next).to.equal(MON(6, 45));
+        });
+    });
+    describe('cup tray', () => {
+        it('reads the column and describes it', () => {
+            const { entries } = S.normalizeEntries([
+                { days: 'daily', time: '06:30', cupTray: 'activate' },
+                { days: 'daily', time: '07:00', cupTray: 'machine' },
+                { days: 'daily', time: '08:00' },
+            ]);
+            expect(entries.map(e => e.cupTray)).to.deep.equal([true, false, false]);
+            expect(S.describe(entries[0], 'de')).to.equal('täglich 06:30, Tassenheizung');
+            expect(S.describe(entries[0], 'en')).to.equal('daily 06:30, cup tray');
+        });
+
+        it('starts the cup tray after the wake-up', async () => {
+            const env = setup([{ days: 'daily', time: '06:30', cupTray: 'activate' }]);
+            await env.run(31 * 60000);
+            expect(env.wakes).to.equal(1);
+            expect(env.cup).to.deep.equal([['start', 'daily 06:30, cup tray', 'preheated']]);
+        });
+
+        it('starts the cup tray also when the machine is already awake, not for entries without it', async () => {
+            const env = setup(
+                [
+                    { days: 'daily', time: '06:30', cupTray: 'activate' },
+                    { days: 'daily', time: '06:40' },
+                ],
+                { status: 'idle' },
+            );
+            await env.run(45 * 60000);
+            expect(env.wakes).to.equal(0);
+            expect(env.cup).to.deep.equal([['start', 'daily 06:30, cup tray', 'idle']]);
+        });
+
+        it('ends the cup tray with the keep-warm window', async () => {
+            const env = setup([{ days: 'daily', time: '06:30', cupTray: 'activate', keepAwake: true, duration: 20 }]);
+            await env.run(45 * 60000);
+            expect(env.cup.map(c => c[0])).to.deep.equal(['start']);
+            await env.run(10 * 60000);
+            expect(env.cup.map(c => c[0])).to.deep.equal(['start', 'end']);
+        });
+
+        it('ends it only after the last overlapping window with cup tray', async () => {
+            const env = setup([
+                { days: 'daily', time: '06:30', cupTray: 'activate', keepAwake: true, duration: 20 },
+                { days: 'daily', time: '06:40', cupTray: 'activate', keepAwake: true, duration: 30 },
+            ]);
+            await env.run(55 * 60000);
+            expect(env.cup.map(c => c[0])).to.deep.equal(['start', 'start']);
+            await env.run(20 * 60000);
+            expect(env.cup.map(c => c[0])).to.deep.equal(['start', 'start', 'end']);
+        });
+
+        it('reports a running cup tray window when the schedule is switched off', async () => {
+            const env = setup([{ days: 'daily', time: '06:30', cupTray: 'activate', keepAwake: true, duration: 30 }]);
+            await env.run(35 * 60000);
+            expect(env.runner.setEnabled(false)).to.equal(true);
+            expect(env.runner.setEnabled(false)).to.equal(false);
+        });
+
+        it('keeps the schedule running if the cup tray fails', async () => {
+            const env = setup([{ days: 'daily', time: '06:30', cupTray: 'activate' }]);
+            env.runner.cupTrayStart = async () => {
+                throw new Error('broken');
+            };
+            await env.run(31 * 60000);
+            expect(env.wakes).to.equal(1);
+            expect(env.logs.some(([lvl, m]) => lvl === 'warn' && m.includes('cup tray failed (broken)'))).to.equal(
+                true,
+            );
+        });
+
+        it('does not start the cup tray for a skipped start', async () => {
+            const env = setup([{ days: 'daily', time: '06:30', cupTray: 'activate' }]);
+            env.runner.setSkipNext(true);
+            await env.run(31 * 60000);
+            expect(env.cup).to.deep.equal([]);
         });
     });
 });

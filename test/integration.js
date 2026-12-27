@@ -800,6 +800,174 @@ tests.integration(path.join(__dirname, '..'), {
             });
         });
 
+        suite('Cup tray heating (firmware 2.2.2)', getHarness => {
+            let harness;
+            const st = async id => (await harness.states.getStateAsync(`${NS}.${id}`)) || {};
+            const write = (id, val) => harness.states.setStateAsync(`${NS}.${id}`, { val, ack: false });
+
+            before(async function () {
+                this.timeout(90000);
+                sim.reset();
+                sim.cupTray = 0;
+                harness = getHarness();
+                await harness.changeAdapterConfig('maro', {
+                    common: { loglevel: 'debug' },
+                    native: { ...baseNative(), cupTrayTemperature: 44, cupTrayWake: 'next' },
+                });
+                await harness.startAdapterAndWait(true);
+                await waitFor(async () => (await st('info.cupTraySupported')).val === true, 15000, 'supported');
+            });
+
+            it('reads the heaters and the active profile from the status', async function () {
+                this.timeout(15000);
+                await waitFor(async () => (await st('cupTray.enabled')).val === false, 5000, 'cupTray.enabled');
+                expect((await st('cupTray.heatingPossible')).val).to.equal(true);
+                expect((await st('status.preheatProgress')).val).to.equal(null);
+                expect((await st('cupTray.request')).val).to.equal(0);
+                expect(harness.hasLog(/Cup tray heating available/, 'info')).to.equal(true);
+                // the active profile of the status updates profile.active before the next profile event
+                sim.active = '0/0/2';
+                sim.sendStatus();
+                await waitFor(async () => (await st('profile.active')).val === '0/0/2', 5000, 'profile.active');
+                await waitFor(async () => (await st('profile.activeName')).val === 'Lungo', 5000, 'activeName');
+            });
+
+            it('sets the temperature and switches the cup tray heating off', async function () {
+                this.timeout(15000);
+                await write('cupTray.targetTemperature', 47);
+                await waitFor(async () => (await st('cupTray.targetTemperature')).ack === true, 5000, 'ack');
+                expect(sim.cupTrayRequests).to.deep.equal([47]);
+                expect((await st('cupTray.targetTemperature')).val).to.equal(47);
+                await waitFor(async () => (await st('cupTray.enabled')).val === true, 5000, 'enabled');
+                await write('cupTray.enabled', false);
+                await waitFor(async () => (await st('cupTray.enabled')).ack === true, 5000, 'ack');
+                expect(sim.cupTrayRequests).to.deep.equal([47, 0]);
+                expect((await st('cupTray.enabled')).val).to.equal(false);
+                // switched off, the temperature keeps its value
+                expect((await st('cupTray.targetTemperature')).val).to.equal(47);
+            });
+
+            it('rejects an invalid temperature', async function () {
+                this.timeout(10000);
+                harness.clearLogs();
+                await write('cupTray.targetTemperature', 60);
+                await waitFor(async () => (await st('cupTray.targetTemperature')).ack === true, 5000, 'ack');
+                expect((await st('cupTray.targetTemperature')).val).to.equal(47);
+                expect(sim.cupTrayRequests).to.deep.equal([47, 0]);
+                expect(harness.hasLog(/invalid temperature, 60 °C is outside 31-55 °C/, 'warn')).to.equal(true);
+            });
+
+            it('sends to a sleeping machine with the temperature of the settings, without waking it', async function () {
+                this.timeout(15000);
+                sim.status = 'sleeping';
+                await waitFor(async () => (await st('cupTray.heatingPossible')).val === false, 5000, 'cannot heat');
+                await write('cupTray.enabled', true);
+                await waitFor(async () => (await st('cupTray.enabled')).ack === true, 5000, 'ack');
+                expect(sim.cupTrayRequests).to.deep.equal([47, 0, 44]);
+                expect((await st('cupTray.enabled')).val).to.equal(true);
+                expect((await st('cupTray.targetTemperature')).val).to.equal(44);
+                await sleep(1000);
+                expect(sim.status).to.equal('sleeping');
+                expect((await st('cupTray.request')).val).to.equal(0);
+            });
+
+            it('keeps a request while the machine is unreachable and sends it when it is back', async function () {
+                this.timeout(150000);
+                await sim.leaveNetwork();
+                await waitFor(async () => (await st('info.connection')).val === false, 70000, 'offline');
+                await write('cupTray.enabled', false);
+                await waitFor(async () => (await st('cupTray.request')).val === 1, 5000, 'pending');
+                expect((await st('cupTray.enabled')).ack).to.equal(false);
+                await sim.backInNetwork('idle');
+                await waitFor(async () => (await st('info.connection')).val === true, 70000, 'back');
+                await waitFor(async () => (await st('cupTray.request')).val === 0, 10000, 'sent');
+                expect(sim.cupTrayRequests).to.deep.equal([47, 0, 44, 0]);
+                expect((await st('cupTray.enabled')).val).to.equal(false);
+                expect((await st('cupTray.enabled')).ack).to.equal(true);
+            });
+
+            it('stops cleanly', async function () {
+                this.timeout(10000);
+                await harness.stopAdapter();
+            });
+        });
+
+        suite('Cup tray heating: wake the machine at once', getHarness => {
+            it('sets the cup tray heating, then wakes the sleeping machine', async function () {
+                this.timeout(60000);
+                sim.reset();
+                sim.status = 'sleeping';
+                const harness = getHarness();
+                await harness.changeAdapterConfig('maro', {
+                    native: { ...baseNative(), cupTrayTemperature: 50, cupTrayWake: 'now' },
+                });
+                await harness.startAdapterAndWait(true);
+                const st = async id => (await harness.states.getStateAsync(`${NS}.${id}`)) || {};
+                await waitFor(async () => (await st('info.cupTraySupported')).val === true, 15000, 'supported');
+                await harness.states.setStateAsync(`${NS}.cupTray.enabled`, { val: true, ack: false });
+                await waitFor(async () => sim.status === 'preheated', 10000, 'woken up');
+                expect(sim.cupTrayRequests).to.deep.equal([50]);
+                const actions = sim.log.filter(l => l.url === '/api/v1/action').map(l => JSON.parse(l.body).action);
+                expect(actions).to.deep.equal(['set_cup_tray', 'preheat']);
+                await waitFor(async () => (await st('cupTray.request')).val === 0, 5000, 'done');
+                await waitFor(async () => (await st('status.awake')).val === true, 5000, 'status.awake');
+                await harness.stopAdapter();
+            });
+        });
+
+        suite('Cup tray heating with firmware 2.2.1', getHarness => {
+            it('reports it as not available and rejects commands', async function () {
+                this.timeout(60000);
+                sim.reset();
+                sim.heaters = false;
+                const harness = getHarness();
+                await harness.changeAdapterConfig('maro', { native: baseNative() });
+                await harness.startAdapterAndWait(true);
+                const st = async id => (await harness.states.getStateAsync(`${NS}.${id}`)) || {};
+                await waitFor(async () => (await st('info.cupTraySupported')).val === false, 15000, 'not supported');
+                expect(harness.hasLog(/MARO firmware 2\.2\.2 or newer required/, 'info')).to.equal(true);
+                await harness.states.setStateAsync(`${NS}.cupTray.enabled`, { val: true, ack: false });
+                await waitFor(async () => (await st('cupTray.enabled')).ack === true, 5000, 'ack');
+                expect(harness.hasLog(/not sent, MARO firmware 2\.2\.2 or newer required/, 'warn')).to.equal(true);
+                expect(sim.cupTrayRequests).to.deep.equal([]);
+                expect((await st('status.preheatProgress')).val).to.equal(null);
+                await harness.stopAdapter();
+                sim.heaters = true;
+            });
+        });
+
+        suite('Wake-up schedule with cup tray', getHarness => {
+            it('switches the cup tray heating on after the wake-up and restores it when the machine sleeps', async function () {
+                this.timeout(150000);
+                sim.reset();
+                sim.status = 'sleeping';
+                sim.cupTray = 0;
+                const start = nextMinute();
+                const harness = getHarness();
+                await harness.changeAdapterConfig('maro', {
+                    native: {
+                        ...baseNative(),
+                        cupTrayTemperature: 46,
+                        scheduleEnabled: true,
+                        schedule: [{ enabled: true, days: 'daily', time: start.time, cupTray: 'activate' }],
+                    },
+                });
+                await harness.startAdapterAndWait(true);
+                await waitFor(async () => sim.status === 'preheated', 100000, 'wake-up');
+                await waitFor(async () => sim.cupTray === 46, 10000, 'cup tray on');
+                sim.status = 'sleeping';
+                await waitFor(async () => sim.cupTray === 0, 10000, 'restored');
+                expect(sim.cupTrayRequests).to.deep.equal([46, 0]);
+                // the simulator has the value before the adapter has the answer: wait for its log line
+                await waitFor(
+                    async () => harness.hasLog(/Cup tray heating off \(restored after schedule/, 'info'),
+                    5000,
+                    'restore logged',
+                );
+                await harness.stopAdapter();
+            });
+        });
+
         suite('Machine switched off at start', getHarness => {
             it('goes offline without warnings', async function () {
                 this.timeout(60000);
