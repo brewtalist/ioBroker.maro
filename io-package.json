@@ -1,9 +1,9 @@
 {
     "common": {
         "name": "maro",
-        "version": "0.7.0",
+        "version": "0.6.1",
         "news": {
-            "0.7.0": {
+            "0.6.1": {
                 "en": "No commands while the machine downloads or installs a firmware update (wake-up times wait up to 10 min, cup tray requests are sent afterwards). New states status.waterEmpty and status.fault. More detailed debug log, raw data at log level silly. Documentation of the machine behaviour with firmware 2.2.2.",
                 "de": "Keine Befehle, während die Maschine ein Firmware-Update herunterlädt oder installiert (Weckzeiten warten bis zu 10 min, Tassenheizung wird danach gesendet). Neue Datenpunkte status.waterEmpty und status.fault. Ausführlicheres Debug-Log, Rohdaten im Loglevel silly. Doku zum Verhalten der Maschine mit Firmware 2.2.2.",
                 "ru": "Никаких команд, пока машина загружает или устанавливает обновление прошивки (время пробуждения ожидает до 10 мин, запросы подогрева чашек отправляются после). Новые состояния status.waterEmpty и status.fault. Более подробный журнал debug, необработанные данные на уровне silly. Документация о поведении машины с прошивкой 2.2.2.",
