@@ -297,6 +297,16 @@ class MaroSimulator {
         this.broadcast('status', this.statusBody());
     }
 
+    /**
+     * Sets the firmware update phase; like the machine, the change is reported on the open streams.
+     *
+     * @param {string | null} phase - downloading, ready, installing or null
+     */
+    setUpdate(phase) {
+        this.update = phase;
+        this.sendStatus();
+    }
+
     /** Sends the profiles on all streams */
     sendProfiles() {
         this.broadcast('profiles', { active: this.active, profiles: this.profiles });

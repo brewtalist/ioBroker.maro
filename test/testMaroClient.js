@@ -93,6 +93,25 @@ describe('lib/maroClient', function () {
             c.destroy();
         });
 
+        it('does not send a command while the command gate gives a reason, but still reads', async () => {
+            let reason = 'firmware update in progress (downloading)';
+            const c = client({ commandGate: () => reason });
+            const before = sim.log.length;
+            for (const p of [c.setAction('preheat'), c.setCupTray(45), c.setProfile('0/0/2')]) {
+                const err = await p.then(
+                    () => null,
+                    e => e,
+                );
+                expect(err).to.include({ kind: 'blocked' });
+                expect(err.message).to.equal('Not sent: firmware update in progress (downloading)');
+            }
+            expect(sim.log.length).to.equal(before);
+            expect((await c.getStatus()).status).to.equal('idle');
+            reason = null;
+            expect((await c.setAction('preheat')).status).to.equal('preheated');
+            c.destroy();
+        });
+
         it('sends actions and profile selection', async () => {
             const c = client();
             expect((await c.setAction('preheat')).status).to.equal('preheated');

@@ -57,6 +57,12 @@ and known issues are described in the [English documentation](https://github.com
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### 0.7.0 (2026-12-28)
+* (brewtalist) firmware update: while the machine downloads or installs an update, no command is sent; wake-up times wait at most 10 min, keeping warm pauses, cup tray requests are sent afterwards, manual commands are rejected with a warning
+* (brewtalist) new states status.waterEmpty (water tank empty) and status.fault (fault, restart needed), with a line in the log
+* (brewtalist) log level debug: changes of the cup tray heating, the active profile, the update phase and the preheating progress (in steps); log level silly: raw data of the machine
+* (brewtalist) documentation: status and screen of the machine, its energy options (screen lock, energy-saving mode), preheating progress and water tank as measured with firmware 2.2.2
+
 ### 0.6.0 (2026-12-27)
 * (brewtalist) firmware 2.2.2: cup tray heating (new channel cupTray: switch on/off, temperature, request waiting for the machine), preheating progress (status.preheatProgress), active profile with every status
 * (brewtalist) wake-up schedule: new column "Cup tray" switches the cup tray heating on for an entry and restores the previous setting afterwards

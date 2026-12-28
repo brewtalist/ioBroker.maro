@@ -31,9 +31,11 @@ der MARO-Cloud und eine Internetverbindung werden (vorerst) nicht genutzt.
 - Die Tassenheizung ein- und ausschalten und ihre Temperatur einstellen, den Aufheiz-Fortschritt anzeigen (Firmware
   2.2.2 oder neuer)
 - Bezüge erkennen: Anzeige „Bezug läuft“, Beginn, Dauer und ein Zähler
+- Einen leeren Wassertank und eine Störung der Maschine melden
 - Weckzeiten: heizt die Maschine zu festen Zeiten aus dem Standby vor, schaltet auf Wunsch die Tassenheizung ein, hält
   sie auf Wunsch 10–60 Minuten warm und legt sie danach wieder schlafen
 - „Ausgeschaltet“, „Fehler“ und „nicht konfiguriert“ erkennen
+- Keine Befehle senden, während die Maschine ein Firmware-Update herunterlädt oder installiert
 - Die Maschine über ihren Netzschalter einschalten, mit einem Gerät deiner Wahl (siehe
   [„Einschalten über den Netzschalter“](#einschalten-über-den-netzschalter))
 - Das TLS-Zertifikat der Maschine gegen die MARO Root CA prüfen, **bevor** der API-Token (dein Zugangsschlüssel)
@@ -95,17 +97,35 @@ verwendet werden, sind sie in den Einstellungen ausgegraut. Die Mindestdauer fü
 Je größer der Abfragetakt im wachen Zustand, desto später wird ein Bezug erkannt und desto kürzer fällt die gemessene
 Dauer aus.
 
-Hinweise zum Verhalten der Maschine (Firmware 2.2.0 und 2.2.1):
+Hinweise zum Verhalten der Maschine:
 
-- Sie meldet `sleeping`, sobald ihre Heizung aus ist, zum Beispiel durch ihr Energiemanagement, auch wenn das Display
-  noch an ist.
-- Etwa 30 s nach der letzten Benutzung wechselt sie von selbst von `idle` zu `preheated` (Heizung an, Display gesperrt).
-  Einige Minuten später schaltet ihr Energiemanagement die Heizung ab (`sleeping`).
+| Status | Heizung | Display |
+|---|---|---|
+| `sleeping` | aus (Energiesparmodus, Blatt-Symbol an der Maschine) | an oder aus, gesperrt oder entsperrt |
+| `idle` | an | entsperrt |
+| `preheating` | an, heizt noch auf | gesperrt |
+| `preheated` | an, auf Temperatur | gesperrt |
+
+- Einige Zeit nach der letzten Benutzung sperrt die Maschine ihr Display (`idle` → `preheated`), später wechselt sie in
+  den Energiesparmodus (`sleeping`). Beide Zeiten stellt man an der MARO in den Energieoptionen in ganzen Minuten ein
+  („Zeit bis Bildschirmsperre“ und „Zeit bis Eco-Modus“). Beobachtet mit Firmware 2.2.2: Das Display sperrt etwa eine
+  Minute nach der eingestellten Zeit; der Energiesparmodus beginnt etwa die eingestellte Zeit nach der letzten
+  Benutzung, bei entsperrtem Display direkt aus `idle`. Das automatische Schlafenlegen stellt man deshalb an der MARO
+  ein, nicht im Adapter.
+- Das Entsperren des Displays im Energiesparmodus meldet die Maschine nicht, erst das Einschalten der Heizung (`idle`).
+- Den Aufheiz-Fortschritt (`status.preheatProgress`, Firmware 2.2.2) meldet sie in jedem Status mit Heizung, auch bei
+  entsperrtem Display (`idle`): etwa einmal pro Prozent, aus kaltem Zustand rund 2 Minuten, bei warmer Maschine wenige
+  Sekunden. Auf Temperatur wird er wieder leer; bei entsperrtem Display bleibt der Status `idle`, „auf Temperatur“
+  sieht man dann nur am leeren Fortschritt.
+- Wassertank: Die API meldet nur `water_empty` (Tank leer) und `water_full` (nachgefüllt, wartet auf die Bestätigung
+  an der Maschine). Das Entnehmen des Tanks und die Meldung „Wassertank bald leer“ meldet sie nicht (getestet mit
+  Firmware 2.2.2, im Energiesparmodus und im Wachzustand).
 - Das Spülen der Brühgruppe meldet sie als `cleaning` (beobachtet mit Firmware 2.2.1).
 - „Standby“ im Dialog des Netzschalters schaltet das Display aus, die API meldet aber `preheated`, nicht `sleeping`
-  (beobachtet mit Firmware 2.2.2 an einer noch warmen Maschine). Nur die API-Aktion „sleep“ (und das Energiemanagement)
-  führt zu `sleeping`.
-- Das Wecken einer noch warmen Maschine erreicht `preheated` nach wenigen Sekunden (Firmware 2.2.2).
+  (beobachtet mit Firmware 2.2.2 an einer noch warmen Maschine). Nur die API-Aktion „sleep“ und der Energiesparmodus
+  führen zu `sleeping`.
+- Ohne Änderung wiederholt die Maschine ihren Status alle 60 s nach ihrer eigenen Uhr, für alle Verbindungen in
+  derselben Sekunde; Änderungen meldet sie sofort.
 
 Ist die WLAN-Verbindung der Maschine schwach, können einzelne Anfragen in eine Zeitüberschreitung laufen. Der Adapter
 toleriert bis zu zwei fehlgeschlagene Anfragen in Folge und fragt langsamer ab, solange die Maschine langsam antwortet.
@@ -126,6 +146,29 @@ offiziellen Python-Bibliothek von MARO [maro-api](https://github.com/MARO-COFFEE
 die 150 s lang keine Daten kommen, gilt als unterbrochen (die Maschine wiederholt ihren Status alle 60 s). Eine
 unterbrochene Verbindung wird nach 1 s neu aufgebaut, dann nach 2, 4 … bis 60 s, jeweils mit einem Zufallsfaktor
 zwischen 0,5 und 1. Lässt sich die Verbindung dreimal in Folge nicht aufbauen, gilt die Maschine als ausgeschaltet.
+
+Mit dem Loglevel „debug“ schreibt der Adapter jeden Statuswechsel ins Log und ab Firmware 2.2.2 auch die Änderungen
+der Tassenheizung, des aktiven Profils und der Update-Phase; den Aufheiz-Fortschritt nur bei Beginn, bei jedem Viertel
+und am Ende. Mit dem Loglevel „silly“ zusätzlich die Rohdaten jedes Ereignisses, das sich vom vorigen unterscheidet.
+
+### Firmware-Updates der Maschine
+
+Während die Maschine ein Firmware-Update herunterlädt (`status.update` = `downloading`) oder installiert
+(`installing`), sendet der Adapter keinen Befehl an sie. Er prüft das, wenn ein Befehl ausgelöst wird, und noch einmal
+direkt vor dem Senden. „ready“ (das Update wartet auf die Bestätigung an der Maschine) sperrt nichts, denn bis dahin
+arbeitet die Maschine normal.
+
+| Auslöser | Während `downloading` / `installing` |
+|---|---|
+| Weckzeit | wartet höchstens 10 Minuten nach der Startzeit und weckt die Maschine, sobald das Update beendet ist; sonst entfällt der Eintrag samt „warm halten“ |
+| „warm halten“ | pausiert, läuft nach dem Update weiter, solange der Zeitraum noch offen ist |
+| „danach schlafen legen“ | wird nach dem Update gesendet, wenn die Maschine noch bereit oder vorgeheizt ist (höchstens 60 Minuten) |
+| Tassenheizung (manuell, Zeitplan, Zurückstellen) | wird vorgemerkt (`cupTray.request` = 1) und nach dem Update gesendet |
+| `status.awake`, `profile.active` | abgelehnt mit Warnung, der Datenpunkt wird zurückgesetzt |
+| Netzschalter | wird nicht betätigt (siehe „Einschalten über den Netzschalter“) |
+
+Das Warten und das Ende des Updates stehen als Info im Log. Bei der Installation startet die Maschine neu; der Adapter
+behält die zuletzt bekannte Phase, bis sie sich wieder meldet.
 
 ### Weckzeiten
 
@@ -162,6 +205,7 @@ Regeln:
   Mitternacht hinaus laufen.
 - Ein Start, der erst mehr als 5 Minuten zu spät bemerkt wird (zum Beispiel nach einem Sprung der Systemuhr oder einem
   pausierten System), wird ausgelassen. Ein Warmhalte-Zeitraum, der in diesem Moment noch läuft, wird fortgesetzt.
+- Während eines Firmware-Updates wird nichts gesendet, siehe „Firmware-Updates der Maschine“.
 - **Jedes Wecken über die API sperrt das Display der Maschine** (so ist die API MARO-seitig gebaut). Es muss am Gerät
   entsperrt werden. Mit „warm halten“ kann das mehrfach passieren.
 
@@ -175,6 +219,9 @@ darunter aus). Der Adapter liest sie aus jedem Status und kann sie ändern:
 - Ein Wert, der bei schlafender MARO gesendet wird, gilt ab dem nächsten Aufwecken (beobachtet mit Firmware 2.2.2).
   Im Schlaf kann die MARO die Tassenablage nicht beheizen, und Aufwecken heizt immer die ganze Maschine auf; eine
   Tassenheizung ohne Brühgruppe bietet die API nicht.
+- Im Energiesparmodus lässt sich die Tassenheizung an der Maschine einstellen, sie ist dann aber inaktiv (dunkler
+  dargestellt), und die API meldet keinen Wert. Eine Änderung am Gerät in dieser Zeit sieht man in `cupTray.*` erst,
+  wenn die Heizung wieder läuft; bis dahin zeigt der Adapter die zuletzt bekannte Einstellung.
 - Ist die MARO nicht erreichbar, wartet die Anforderung (`cupTray.request` = 1) und wird gesendet, sobald sie wieder
   erreichbar ist, auch nach einem Neustart des Adapters.
 - Option „MARO sofort aufwecken“: Nach `cupTray.enabled` = `true` weckt der Adapter eine schlafende MARO sofort. Wurde
@@ -220,7 +267,8 @@ mit einem 14-s-Countdown; ohne Eingabe schaltet sie aus. Das gilt auch im Standb
 Netzschalter nur, wenn alle drei Bedingungen erfüllt sind:
 - **Die Maschine wurde an ihrem Netzschalter ausgeschaltet.** Das erkennt der Adapter daran, wie die Verbindung endet:
   Die API stoppt (die Maschine antwortet mit HTTP 503), während die Maschine noch kurz im Netz ist, und erst danach
-  verschwindet sie. Bei einem WLAN-Aussetzer verschwindet sie ohne diese Spur. Der Netzschalter wird dann **nie**
+  verschwindet sie. Einen letzten Status sendet die Maschine vorher nicht (kein `shutting_down`, beobachtet mit Firmware
+  2.2.1 und 2.2.2). Bei einem WLAN-Aussetzer verschwindet sie ohne diese Spur. Der Netzschalter wird dann **nie**
   betätigt.
 - **Vor dem Ausschalten war die Maschine in Ruhe:** schlafend, bereit, vorheizend oder vorgeheizt.
 - **Es lief kein Firmware-Update.** Nach einem Update schaltet man die MARO laut Hersteller selbst wieder ein.
@@ -258,8 +306,10 @@ sind erst wählbar, wenn Datenpunkt und Wert eingetragen sind.
 | `status.state` | string | R | Status der Maschine, dazu `offline`, `error` und `unconfigured` vom Adapter |
 | `status.update` | string | R | Firmware-Update der Maschine: `downloading`, `ready` (wird installiert, sobald an der Maschine zugestimmt wird), `installing`, leer wenn keins (Firmware 2.2.1 oder neuer) |
 | `status.awake` | boolean | R/W | `true` = wecken/vorheizen, `false` = schlafen (auch `false`, solange die Heizung aus ist) |
-| `status.screenLocked` | boolean | R | Display gesperrt (`preheating`/`preheated`): nach einem Wecken aus der Ferne und von der Maschine selbst einige Zeit nach der letzten Benutzung; Entsperren an der Maschine |
-| `status.preheatProgress` | number | R | Aufheiz-Fortschritt der Maschine in %, leer, solange sie nicht aufheizt (Firmware 2.2.2 oder neuer) |
+| `status.screenLocked` | boolean | R | Display gesperrt (`preheating`/`preheated`): nach einem Wecken aus der Ferne und von der Maschine selbst nach der in ihren Energieoptionen eingestellten Zeit; Entsperren an der Maschine |
+| `status.waterEmpty` | boolean | R | die Maschine meldet einen leeren Wassertank (`water_empty`); ein entnommener Tank oder „bald leer“ wird nicht gemeldet; leer, solange die Maschine nicht erreichbar ist |
+| `status.fault` | boolean | R | die Maschine meldet eine Störung (`panic`) und braucht einen Neustart; leer, solange die Maschine nicht erreichbar ist |
+| `status.preheatProgress` | number | R | Aufheiz-Fortschritt der Maschine in %, auch bei entsperrtem Display; leer, solange sie nicht aufheizt (Firmware 2.2.2 oder neuer) |
 | `cupTray.enabled` | boolean | R/W | Tassenheizung an/aus; an verwendet die Temperatur aus den Einstellungen |
 | `cupTray.targetTemperature` | number | R/W | Zieltemperatur der Tassenheizung in °C (31–55); Schreiben setzt sie und schaltet ein; behält ihren Wert, wenn ausgeschaltet |
 | `cupTray.heatingPossible` | boolean | R | die Maschine kann die Tassenablage gerade beheizen (`false` im Schlaf, beim Bezug, Dampf …) |
@@ -339,6 +389,7 @@ Wecken, Schlafen und Profilwechsel nimmt die Maschine laut MARO nur an, wenn sie
 Display und beim Vorheizen gilt sie als bereit. Sonst, etwa beim Bezug, Dampf oder Spülen, antwortet sie mit „busy“
 (HTTP 409). Der Adapter schreibt dann eine Warnung ins Log und nach `info.lastError` und setzt den Datenpunkt auf den
 tatsächlichen Wert zurück. Der Befehl wird nicht wiederholt, außer beim Wecken durch den Zeitplan (siehe oben).
+Während eines Firmware-Updates wird kein Befehl gesendet (siehe „Firmware-Updates der Maschine“).
 
 ### Danksagung
 
