@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "maro",
-        "version": "0.6.0",
+        "version": "0.7.0",
         "news": {
+            "0.7.0": {
+                "en": "No commands while the machine downloads or installs a firmware update (wake-up times wait up to 10 min, cup tray requests are sent afterwards). New states status.waterEmpty and status.fault. More detailed debug log, raw data at log level silly. Documentation of the machine behaviour with firmware 2.2.2.",
+                "de": "Keine Befehle, während die Maschine ein Firmware-Update herunterlädt oder installiert (Weckzeiten warten bis zu 10 min, Tassenheizung wird danach gesendet). Neue Datenpunkte status.waterEmpty und status.fault. Ausführlicheres Debug-Log, Rohdaten im Loglevel silly. Doku zum Verhalten der Maschine mit Firmware 2.2.2.",
+                "ru": "Никаких команд, пока машина загружает или устанавливает обновление прошивки (время пробуждения ожидает до 10 мин, запросы подогрева чашек отправляются после). Новые состояния status.waterEmpty и status.fault. Более подробный журнал debug, необработанные данные на уровне silly. Документация о поведении машины с прошивкой 2.2.2.",
+                "pt": "Nenhum comando enquanto a máquina descarrega ou instala uma atualização de firmware (os horários de ativação esperam até 10 min, os pedidos do aquecimento de chávenas são enviados depois). Novos estados status.waterEmpty e status.fault. Registo debug mais detalhado, dados brutos no nível silly. Documentação do comportamento da máquina com o firmware 2.2.2.",
+                "nl": "Geen opdrachten terwijl de machine een firmware-update downloadt of installeert (wektijden wachten tot 10 min, verzoeken voor de kopjesverwarming worden daarna verzonden). Nieuwe states status.waterEmpty en status.fault. Uitgebreider debug-log, ruwe gegevens op logniveau silly. Documentatie van het gedrag van de machine met firmware 2.2.2.",
+                "fr": "Aucune commande pendant que la machine télécharge ou installe une mise à jour du firmware (les heures de réveil attendent jusqu'à 10 min, les demandes du chauffe-tasses sont envoyées ensuite). Nouveaux états status.waterEmpty et status.fault. Journal debug plus détaillé, données brutes au niveau silly. Documentation du comportement de la machine avec le firmware 2.2.2.",
+                "it": "Nessun comando mentre la macchina scarica o installa un aggiornamento del firmware (gli orari di risveglio attendono fino a 10 min, le richieste dello scaldatazze vengono inviate dopo). Nuovi stati status.waterEmpty e status.fault. Log debug più dettagliato, dati grezzi al livello silly. Documentazione del comportamento della macchina con il firmware 2.2.2.",
+                "es": "Ningún comando mientras la máquina descarga o instala una actualización de firmware (los horarios de activación esperan hasta 10 min, las solicitudes del calientatazas se envían después). Nuevos estados status.waterEmpty y status.fault. Registro debug más detallado, datos sin procesar en el nivel silly. Documentación del comportamiento de la máquina con el firmware 2.2.2.",
+                "pl": "Brak poleceń, gdy maszyna pobiera lub instaluje aktualizację oprogramowania (godziny wybudzania czekają do 10 min, żądania podgrzewania filiżanek są wysyłane potem). Nowe stany status.waterEmpty i status.fault. Bardziej szczegółowy dziennik debug, surowe dane na poziomie silly. Dokumentacja zachowania maszyny z oprogramowaniem 2.2.2.",
+                "uk": "Жодних команд, поки машина завантажує або встановлює оновлення прошивки (час пробудження чекає до 10 хв, запити підігріву чашок надсилаються після). Нові стани status.waterEmpty і status.fault. Детальніший журнал debug, необроблені дані на рівні silly. Документація поведінки машини з прошивкою 2.2.2.",
+                "zh-cn": "机器下载或安装固件更新期间不发送任何命令（唤醒时间最多等待 10 分钟，暖杯请求在更新后发送）。新增状态 status.waterEmpty 和 status.fault。更详细的 debug 日志，silly 级别记录原始数据。记录固件 2.2.2 下机器行为的文档。"
+            },
             "0.6.0": {
                 "en": "Firmware 2.2.2: cup tray heating (switch on/off, temperature, in the wake-up schedule with restore afterwards), preheating progress, active profile with every status. Greyed out before firmware 2.2.2. Clearer texts for the power switch.",
                 "de": "Firmware 2.2.2: Tassenheizung (an/aus, Temperatur, in den Weckzeiten mit anschließendem Zurückstellen), Aufheiz-Fortschritt, aktives Profil mit jedem Status. Vor Firmware 2.2.2 ausgegraut. Klarere Texte für den Netzschalter.",
@@ -80,19 +93,6 @@
                 "pl": "Nazwy wszystkich kanałów i stanów przetłumaczone na wszystkie języki ioBroker; pasek kart okna ustawień czytelny na małych ekranach",
                 "uk": "Назви всіх каналів і станів перекладено всіма мовами ioBroker; панель вкладок діалогу налаштувань читабельна на малих екранах",
                 "zh-cn": "所有通道和状态的名称已翻译为 ioBroker 的所有语言; 设置对话框的选项卡栏在小屏幕上可读"
-            },
-            "0.3.2": {
-                "en": "Messages of the settings dialog (connection test, certificate) are shown in all languages of ioBroker; unexpected database errors during polling are logged instead of stopping the adapter",
-                "de": "Meldungen des Einstellungsdialogs (Verbindungstest, Zertifikat) werden in allen Sprachen von ioBroker angezeigt; unerwartete Datenbankfehler beim Abfragen werden protokolliert, statt den Adapter zu beenden",
-                "ru": "Сообщения диалога настроек (проверка подключения, сертификат) отображаются на всех языках ioBroker; непредвиденные ошибки базы данных при опросе записываются в журнал, а не останавливают адаптер",
-                "pt": "As mensagens da caixa de diálogo de configurações (teste de conexão, certificado) são exibidas em todos os idiomas do ioBroker; erros inesperados do banco de dados durante a consulta são registrados em vez de parar o adaptador",
-                "nl": "Meldingen van het instellingenvenster (verbindingstest, certificaat) worden in alle talen van ioBroker getoond; onverwachte databasefouten tijdens het opvragen worden gelogd in plaats van de adapter te stoppen",
-                "fr": "Les messages de la boîte de dialogue des paramètres (test de connexion, certificat) sont affichés dans toutes les langues d'ioBroker; les erreurs inattendues de la base de données lors de l'interrogation sont journalisées au lieu d'arrêter l'adaptateur",
-                "it": "I messaggi della finestra delle impostazioni (test di connessione, certificato) vengono mostrati in tutte le lingue di ioBroker; gli errori imprevisti del database durante l'interrogazione vengono registrati invece di arrestare l'adattatore",
-                "es": "Los mensajes del cuadro de diálogo de configuración (prueba de conexión, certificado) se muestran en todos los idiomas de ioBroker; los errores inesperados de la base de datos durante la consulta se registran en lugar de detener el adaptador",
-                "pl": "Komunikaty okna ustawień (test połączenia, certyfikat) są wyświetlane we wszystkich językach ioBroker; nieoczekiwane błędy bazy danych podczas odpytywania są zapisywane w logu zamiast zatrzymywać adapter",
-                "uk": "Повідомлення діалогу налаштувань (перевірка підключення, сертифікат) відображаються всіма мовами ioBroker; неочікувані помилки бази даних під час опитування записуються в журнал, а не зупиняють адаптер",
-                "zh-cn": "设置对话框的消息（连接测试、证书）以 ioBroker 的所有语言显示; 轮询期间意外的数据库错误会被记录，而不会停止适配器"
             }
         },
         "titleLang": {

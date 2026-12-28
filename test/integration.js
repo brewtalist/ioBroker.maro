@@ -968,6 +968,112 @@ tests.integration(path.join(__dirname, '..'), {
             });
         });
 
+        suite('Firmware update: no commands while downloading or installing', getHarness => {
+            let harness;
+            const st = async id => (await harness.states.getStateAsync(`${NS}.${id}`)) || {};
+            const write = (id, val) => harness.states.setStateAsync(`${NS}.${id}`, { val, ack: false });
+            const posts = () => sim.log.filter(r => r.method === 'POST').length;
+
+            before(async function () {
+                this.timeout(90000);
+                sim.reset();
+                sim.status = 'sleeping';
+                harness = getHarness();
+                await harness.changeAdapterConfig('maro', {
+                    common: { loglevel: 'silly' },
+                    native: { ...baseNative(), cupTrayTemperature: 44, cupTrayWake: 'next' },
+                });
+                await harness.startAdapterAndWait(true);
+                await waitFor(async () => (await st('info.cupTraySupported')).val === true, 15000, 'supported');
+            });
+
+            it('logs the raw events at log level silly', async function () {
+                this.timeout(10000);
+                await waitFor(
+                    async () => harness.hasLog(/Raw event status: \{"status":"sleeping"/, 'silly'),
+                    5000,
+                    'raw',
+                );
+            });
+
+            it('rejects manual commands with a warning while an update is downloaded', async function () {
+                this.timeout(20000);
+                sim.setUpdate('downloading');
+                await waitFor(async () => (await st('status.update')).val === 'downloading', 5000, 'status.update');
+                expect(harness.hasLog(/firmware update is being downloaded/, 'info')).to.equal(true);
+                const before = posts();
+                await write('status.awake', true);
+                await waitFor(async () => (await st('status.awake')).ack === true, 5000, 'awake ack');
+                expect((await st('status.awake')).val).to.equal(false);
+                expect(
+                    harness.hasLog(/Command preheat not sent: firmware update in progress \(downloading\)/, 'warn'),
+                ).to.equal(true);
+                await write('profile.active', '0/0/2');
+                await waitFor(async () => (await st('profile.active')).ack === true, 5000, 'profile ack');
+                expect((await st('profile.active')).val).to.equal('0/0/1');
+                expect(harness.hasLog(/Profile selection: not sent, firmware update in progress/, 'warn')).to.equal(
+                    true,
+                );
+                expect(posts()).to.equal(before);
+                expect(sim.status).to.equal('sleeping');
+            });
+
+            it('keeps a cup tray command until the update has finished', async function () {
+                this.timeout(20000);
+                await write('cupTray.targetTemperature', 46);
+                await waitFor(async () => (await st('cupTray.request')).val === 1, 5000, 'request pending');
+                expect(sim.cupTrayRequests).to.deep.equal([]);
+                expect(
+                    harness.hasLog(
+                        /Cup tray heating 46 °C: firmware update in progress \(downloading\), sent when/,
+                        'info',
+                    ),
+                ).to.equal(true);
+                sim.setUpdate('ready'); // download finished: "ready" blocks nothing
+                await waitFor(async () => sim.cupTrayRequests.length === 1, 5000, 'cup tray sent');
+                expect(sim.cupTrayRequests).to.deep.equal([46]);
+                await waitFor(async () => (await st('cupTray.request')).val === 0, 5000, 'request done');
+                expect(harness.hasLog(/Firmware update: downloading finished \(now ready\)/, 'info')).to.equal(true);
+            });
+
+            it('sends commands again while the update only waits for the confirmation', async function () {
+                this.timeout(15000);
+                await write('status.awake', true);
+                await waitFor(async () => sim.status === 'preheated', 5000, 'woken up');
+                sim.setUpdate(null);
+                await waitFor(async () => (await st('status.update')).val === '', 5000, 'no update');
+            });
+
+            it('reports an empty water tank and a fault', async function () {
+                this.timeout(20000);
+                expect((await st('status.waterEmpty')).val).to.equal(false);
+                expect((await st('status.fault')).val).to.equal(false);
+                sim.status = 'water_empty';
+                await waitFor(async () => (await st('status.waterEmpty')).val === true, 5000, 'waterEmpty');
+                expect(harness.hasLog(/Water tank empty \(reported by the machine\)/, 'info')).to.equal(true);
+                sim.status = 'water_full';
+                await waitFor(async () => (await st('status.waterEmpty')).val === false, 5000, 'refilled');
+                expect(harness.hasLog(/Water tank no longer reported empty \(status water_full\)/, 'info')).to.equal(
+                    true,
+                );
+                sim.status = 'panic';
+                await waitFor(async () => (await st('status.fault')).val === true, 5000, 'fault');
+                expect(harness.hasLog(/reports a fault \(panic\)/, 'warn')).to.equal(true);
+                sim.status = 'idle';
+                await waitFor(async () => (await st('status.fault')).val === false, 5000, 'fault over');
+            });
+
+            it('logs changes of the cup tray at log level debug', async function () {
+                this.timeout(10000);
+                expect(harness.hasLog(/Cup tray target .* -> 46 °C/, 'debug')).to.equal(true);
+            });
+
+            after(async function () {
+                this.timeout(30000);
+                await harness.stopAdapter();
+            });
+        });
+
         suite('Machine switched off at start', getHarness => {
             it('goes offline without warnings', async function () {
                 this.timeout(60000);

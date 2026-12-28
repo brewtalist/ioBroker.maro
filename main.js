@@ -13,6 +13,7 @@ const { objectName } = require('./lib/objectNames');
 const { EventStreamRunner } = require('./lib/eventStream');
 const PS = require('./lib/powerSwitch');
 const CT = require('./lib/cupTray');
+const { ProgressLog, describeCupTray } = require('./lib/changeLog');
 
 /**
  * Profile as delivered by the API (fields are not validated).
@@ -631,8 +632,12 @@ class Maro extends utils.Adapter {
         this.eventChain = Promise.resolve();
         /** @type {Set<string>} names of unknown events already logged */
         this.unknownEvents = new Set();
-        /** @type {string | null} last value of status.update */
+        /** @type {string | null} last value of status.update; kept while the machine is unreachable (it restarts during an installation) */
         this.updateValue = null;
+        /** @type {Record<string, string>} last raw data per event name and of the last status answer (log level silly) */
+        this.lastRaw = {};
+        /** preheating progress for the debug log, see lib/changeLog.js */
+        this.progressLog = new ProgressLog();
         /** @type {string} app version of the machine, '' if unknown */
         this.appVersion = '';
 
@@ -954,6 +959,20 @@ class Maro extends utils.Adapter {
      *
      * @param {() => Promise<void>} fn - Work
      */
+    /**
+     * Log level "silly": raw data of the machine, whenever it differs from the last one of the same kind.
+     *
+     * @param {string} kind - "event status", "event profiles", "status answer"
+     * @param {string} raw - Data as received
+     */
+    logRaw(kind, raw) {
+        if (this.log.level !== 'silly' || this.lastRaw[kind] === raw) {
+            return;
+        }
+        this.lastRaw[kind] = raw;
+        this.log.silly(`Raw ${kind}: ${raw}`);
+    }
+
     queueEvent(fn) {
         this.eventChain = this.eventChain
             .then(() => (this.stopping ? undefined : fn()))
@@ -986,6 +1005,7 @@ class Maro extends utils.Adapter {
             }
             return;
         }
+        this.logRaw(`event ${ev.event}`, ev.data);
         let data;
         try {
             data = JSON.parse(ev.data);
@@ -998,7 +1018,6 @@ class Maro extends utils.Adapter {
                 await this.warnOnce('Events', 'status event without status value');
                 return;
             }
-            await this.applyUpdate(data.update);
             await this.markOk();
         } else {
             await this.applyProfiles(data);
@@ -1128,18 +1147,43 @@ class Maro extends utils.Adapter {
     async applyUpdate(raw) {
         const val = typeof raw === 'string' ? raw.trim() : '';
         if (val !== this.updateValue) {
-            if (val === 'ready') {
+            const wasBlocking = this.updateBlocker() !== null;
+            const prev = this.updateValue;
+            this.updateValue = val;
+            if (val === 'downloading') {
+                this.log.info(
+                    'A firmware update is being downloaded by the machine; no commands are sent to it meanwhile.',
+                );
+            } else if (val === 'ready') {
                 this.log.info(
                     'A firmware update is ready on the machine; it is installed once confirmed at the machine.',
                 );
             } else if (val === 'installing') {
-                this.log.info('A firmware update is being installed on the machine.');
+                this.log.info(
+                    'A firmware update is being installed on the machine; no commands are sent to it meanwhile.',
+                );
             } else if (val && !C.UPDATE_STATES.includes(val)) {
                 this.log.debug(`Unknown update state "${val}"`);
+            } else if (prev !== null) {
+                this.log.debug(`Firmware update state ${prev || 'none'} -> none`);
             }
-            this.updateValue = val;
+            if (wasBlocking && this.updateBlocker() === null) {
+                this.log.info(
+                    `Firmware update: ${prev} finished${val ? ` (now ${val})` : ''}, commands are sent to the machine again.`,
+                );
+                if (this.cupTrayPending) {
+                    void this.flushCupTray().catch(e => this.logUnexpected('Cup tray', e));
+                }
+            }
         }
         await this.setChanged('status.update', val);
+    }
+
+    /** @returns {string | null} Why no command may be sent because of a firmware update, or null */
+    updateBlocker() {
+        return this.updateValue && C.UPDATE_BLOCKING_STATES.includes(this.updateValue)
+            ? `firmware update in progress (${this.updateValue})`
+            : null;
     }
 
     // ------------------------------------------------------------------ power switch
@@ -1438,7 +1482,11 @@ class Maro extends utils.Adapter {
                 warn: m => !this.stopping && this.log.warn(m),
                 debug: m => !this.stopping && this.log.debug(m),
             },
-            getMachine: () => ({ reachable: this.mode === 'ok', status: this.lastStatus }),
+            getMachine: () => ({
+                reachable: this.mode === 'ok',
+                status: this.lastStatus,
+                update: this.updateBlocker() ? this.updateValue : null,
+            }),
             refresh: () => this.updateStatus(),
             wake: () => this.scheduleAction('preheat'),
             sleep: () => this.scheduleAction('sleep'),
@@ -1557,6 +1605,7 @@ class Maro extends utils.Adapter {
             retryDelayMs: C.FIXED.retryDelayMs,
             queue: this.queue,
             timers: this.timerFns,
+            commandGate: () => this.updateBlocker(),
             onTiming: (method, path, result, ms) => {
                 if (!this.stopping) {
                     this.log.debug(`${method} ${path}: ${result} in ${ms} ms`);
@@ -1745,6 +1794,26 @@ class Maro extends utils.Adapter {
                     read: true,
                     write: false,
                     def: false,
+                },
+            ],
+            [
+                'status.waterEmpty',
+                {
+                    name: objectName('status.waterEmpty'),
+                    type: 'boolean',
+                    role: 'indicator.maintenance.water',
+                    read: true,
+                    write: false,
+                },
+            ],
+            [
+                'status.fault',
+                {
+                    name: objectName('status.fault'),
+                    type: 'boolean',
+                    role: 'indicator.error',
+                    read: true,
+                    write: false,
                 },
             ],
             [
@@ -2086,12 +2155,10 @@ class Maro extends utils.Adapter {
             return;
         }
         this.adaptSlowFactor(Date.now() - t0);
+        this.logRaw('status answer', JSON.stringify(res));
         if (!(await this.applyFullStatus(res))) {
             await this.goError('Status', new Error('Answer without status value'));
             return;
-        }
-        if (this.apiMode !== 'legacy') {
-            await this.applyUpdate(res.update);
         }
         await this.markOk();
     }
@@ -2154,8 +2221,11 @@ class Maro extends utils.Adapter {
         await this.setChanged('status.state', C.STATUS_OFFLINE);
         await this.writeAwake(false);
         await this.setChanged('status.screenLocked', false);
+        await this.setChanged('status.waterEmpty', null);
+        await this.setChanged('status.fault', null);
         await this.setChanged('info.lastError', `Status: ${err.message}`);
         this.cupTrayCurrent = null;
+        this.progressLog.reset();
         if (this.cupTraySupported) {
             await this.setChanged('status.preheatProgress', null);
             await this.setChanged('cupTray.heatingPossible', false);
@@ -2257,6 +2327,7 @@ class Maro extends utils.Adapter {
         await this.setChanged('status.state', s);
         await this.writeAwake(!C.ASLEEP_STATUSES.includes(s));
         await this.setChanged('status.screenLocked', C.LOCKED_STATUSES.includes(s));
+        await this.applyAlerts(prev, s);
         await this.trackBrew(s, startObserved);
         if (prev !== null && !C.ASLEEP_STATUSES.includes(prev) && C.ASLEEP_STATUSES.includes(s)) {
             this.endCupTrayTermAsleep();
@@ -2265,14 +2336,42 @@ class Maro extends utils.Adapter {
     }
 
     /**
-     * Writes a status answer or status event: the status and, from firmware 2.2.2, the heaters and the active
-     * profile.
+     * Water tank empty and fault: status.waterEmpty and status.fault, with a line in the log when they begin and end
+     * (so an empty tank is also recorded without the debug log).
+     *
+     * @param {string | null} prev - Previous status, null = unknown
+     * @param {string} next - New status
+     */
+    async applyAlerts(prev, next) {
+        const empty = next === C.WATER_EMPTY_STATUS;
+        const fault = next === C.FAULT_STATUS;
+        if (empty && prev !== C.WATER_EMPTY_STATUS) {
+            this.log.info('Water tank empty (reported by the machine).');
+        } else if (!empty && prev === C.WATER_EMPTY_STATUS) {
+            this.log.info(`Water tank no longer reported empty (status ${next}).`);
+        }
+        if (fault && prev !== C.FAULT_STATUS) {
+            this.log.warn('The machine reports a fault (panic): it was stopped and needs a restart.');
+        } else if (!fault && prev === C.FAULT_STATUS) {
+            this.log.info(`The machine no longer reports a fault (status ${next}).`);
+        }
+        await this.setChanged('status.waterEmpty', empty);
+        await this.setChanged('status.fault', fault);
+    }
+
+    /**
+     * Writes a status answer or status event: the firmware update phase (API v1), the status and, from firmware
+     * 2.2.2, the heaters and the active profile.
      *
      * @param {unknown} data - Status object of the API ({status, update, machine})
      * @returns {Promise<boolean>} false if it has no status value
      */
     async applyFullStatus(data) {
         const d = /** @type {Record<string, unknown>} */ (data && typeof data === 'object' ? data : {});
+        if (this.apiMode !== 'legacy' && 'update' in d) {
+            // first: the update phase decides whether commands following from this status may be sent
+            await this.applyUpdate(d.update);
+        }
         if (!(await this.applyStatus(d.status))) {
             return false;
         }
@@ -2380,7 +2479,16 @@ class Maro extends utils.Adapter {
             }
             return;
         }
+        const progress = this.progressLog.next(h.preheat);
+        if (progress) {
+            this.log.debug(progress);
+        }
         await this.setChanged('status.preheatProgress', h.preheat);
+        if (h.target !== this.cupTrayCurrent) {
+            this.log.debug(
+                `Cup tray target ${describeCupTray(this.cupTrayCurrent)} -> ${describeCupTray(h.target)}${h.target === null ? ' (asleep: the stored setting is not reported)' : ''}`,
+            );
+        }
         this.cupTrayCurrent = h.target;
         await this.setChanged('cupTray.heatingPossible', h.target !== null);
         if (h.target !== null) {
@@ -2432,6 +2540,7 @@ class Maro extends utils.Adapter {
         if (id === this.profileCache.active) {
             return;
         }
+        this.log.debug(`Active profile ${this.profileCache.active || 'none'} -> ${id || 'none'} (status)`);
         this.profileCache = { ...this.profileCache, active: id };
         const p = this.profileCache.profiles.find(x => String(x.id) === id);
         await this.setChanged('profile.active', id || '');
@@ -2559,6 +2668,14 @@ class Maro extends utils.Adapter {
             await this.rejectCupTray(`${what} not sent, ${this.commandBlocker() || 'no client'}`);
             return;
         }
+        const updating = this.updateBlocker();
+        if (updating) {
+            // also while the machine restarts for the installation
+            this.cupTrayPending = { temperature, wake: opts.wake, source: opts.source };
+            await this.setCupTrayRequest(CT.REQUEST.pending);
+            this.log.info(`Cup tray heating ${what}: ${updating}, sent when it has finished.`);
+            return;
+        }
         if (this.mode === 'offline') {
             this.cupTrayPending = { temperature, wake: opts.wake, source: opts.source };
             if (opts.wake && this.powerCfg.manual && (await this.powerOn('cup tray heating'))) {
@@ -2588,6 +2705,13 @@ class Maro extends utils.Adapter {
                 this.log.info(
                     `Cup tray heating ${what}: machine not reachable (${err.message}), sent as soon as it is reachable.`,
                 );
+                return;
+            }
+            if (err.kind === 'blocked') {
+                // a firmware update started while the command waited in the queue
+                this.cupTrayPending = { temperature, wake: opts.wake, source: opts.source };
+                await this.setCupTrayRequest(CT.REQUEST.pending);
+                this.log.info(`Cup tray heating ${what}: ${err.message}, sent when the update has finished.`);
                 return;
             }
             this.cupTrayPending = null;
@@ -2626,15 +2750,16 @@ class Maro extends utils.Adapter {
         await this.setCupTrayRequest(CT.REQUEST.none);
     }
 
-    /** The machine is reachable again: sends a pending cup tray request */
+    /** The machine is reachable again or a firmware update finished: sends a pending cup tray request */
     async flushCupTray() {
         const p = this.cupTrayPending;
-        if (!p || this.cupTrayFlushing || this.stopping || this.mode !== 'ok') {
+        if (!p || this.cupTrayFlushing || this.stopping || this.mode !== 'ok' || this.updateBlocker()) {
             return;
         }
         this.cupTrayFlushing = true;
         try {
-            await this.requestCupTray(p.temperature, { wake: p.wake, source: `${p.source}, sent after reconnect` });
+            const after = p.source.endsWith(', sent later') ? p.source : `${p.source}, sent later`;
+            await this.requestCupTray(p.temperature, { wake: p.wake, source: after });
         } finally {
             this.cupTrayFlushing = false;
         }
@@ -2763,6 +2888,9 @@ class Maro extends utils.Adapter {
             ? answer.profiles.filter(p => p && p.id !== undefined && p.id !== null)
             : [];
         const active = typeof answer.active === 'string' && answer.active.trim() ? answer.active.trim() : null;
+        if (this.profileCache.profiles.length && active !== this.profileCache.active) {
+            this.log.debug(`Active profile ${this.profileCache.active || 'none'} -> ${active || 'none'} (profiles)`);
+        }
         this.profileCache = { active, profiles };
 
         const txt = v => (v === undefined || v === null ? '' : String(v));
@@ -2844,7 +2972,7 @@ class Maro extends utils.Adapter {
         if (this.mode === 'error') {
             return 'requests to the machine fail, see info.lastError';
         }
-        return null;
+        return this.updateBlocker();
     }
 
     /**

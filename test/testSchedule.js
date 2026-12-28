@@ -445,4 +445,114 @@ describe('lib/schedule', () => {
             expect(env.cup).to.deep.equal([]);
         });
     });
+    describe('firmware update', () => {
+        const has = (env, re, lvl = 'info') => env.logs.some(([l, m]) => l === lvl && re.test(m));
+
+        it('lets a start wait for the end of the update and wakes the machine then', async () => {
+            const env = setup([{ days: 'daily', time: '06:30' }]);
+            env.machine.update = 'downloading';
+            await env.run(30 * 60000); // 06:30
+            expect(env.wakes).to.equal(0);
+            expect(
+                has(
+                    env,
+                    /firmware update in progress \(downloading\), wake-up waits until it has finished, at most until 06:40/,
+                ),
+            ).to.equal(true);
+            await env.run(4 * 60000); // 06:34
+            env.machine.update = null;
+            await env.run(10000);
+            expect(env.wakes).to.equal(1);
+            expect(has(env, /firmware update no longer in progress, wake-up follows/)).to.equal(true);
+        });
+
+        it('drops the start 10 min after the start time if the update is still running', async () => {
+            const env = setup([{ days: 'daily', time: '06:30', keepAwake: true, duration: 30, cupTray: 'activate' }]);
+            env.machine.update = 'installing';
+            env.machine.reachable = false; // the machine restarts for the installation
+            await env.run(41 * 60000); // 06:41
+            expect(env.wakes).to.equal(0);
+            expect(
+                has(env, /missed, firmware update still in progress \(installing\) 10 min after the start time/),
+            ).to.equal(true);
+            env.machine.update = null;
+            env.machine.reachable = true;
+            await env.run(5 * 60000);
+            expect(env.wakes).to.equal(0); // keeping warm does not start the entry afterwards
+            expect(env.runner.view().active).to.equal(false);
+            expect(env.cup).to.deep.equal([]);
+        });
+
+        it('waits for an update that started while waiting for the power switch', async () => {
+            const env = setup([{ days: 'daily', time: '06:30' }], {
+                reachable: false,
+                powerOn: async () => true,
+                powerOnWaitMs: 230000,
+            });
+            await env.run(30 * 60000); // 06:30, switched on
+            env.machine.reachable = true;
+            env.machine.update = 'downloading';
+            await env.run(10000);
+            expect(env.wakes).to.equal(0);
+            env.machine.update = null;
+            await env.run(10000);
+            expect(env.wakes).to.equal(1);
+        });
+
+        it('holds a repeated wake-up during the update', async () => {
+            const env = setup([{ days: 'daily', time: '06:30' }]);
+            env.failWake = 1;
+            await env.run(30 * 60000); // 06:30: fails, retry in 1 min
+            env.machine.update = 'downloading';
+            await env.run(2 * 60000);
+            expect(env.wakes).to.equal(0);
+            expect(has(env, /firmware update in progress \(downloading\), wake-up waits\./)).to.equal(true);
+            env.machine.update = null;
+            await env.run(10000);
+            expect(env.wakes).to.equal(1);
+        });
+
+        it('pauses keeping warm during the update and continues afterwards', async () => {
+            const env = setup([{ days: 'daily', time: '06:30', keepAwake: true, duration: 30 }]);
+            await env.run(30 * 60000); // woken at 06:30
+            expect(env.wakes).to.equal(1);
+            env.machine.update = 'downloading';
+            env.machine.status = 'sleeping';
+            await env.run(3 * 60000);
+            expect(env.wakes).to.equal(1);
+            expect(has(env, /keeping warm paused, firmware update in progress \(downloading\)/)).to.equal(true);
+            env.machine.update = null;
+            await env.run(10000);
+            expect(env.wakes).to.equal(2);
+            expect(has(env, /firmware update no longer in progress, keeping warm continues/)).to.equal(true);
+        });
+
+        it('puts the machine to sleep at the end of the window only after the update', async () => {
+            const env = setup([{ days: 'daily', time: '06:30', keepAwake: true, duration: 10, sleepAfter: true }]);
+            await env.run(30 * 60000); // woken at 06:30
+            env.machine.update = 'installing';
+            await env.run(11 * 60000); // window ended 06:40
+            expect(env.sleeps).to.equal(0);
+            expect(has(env, /putting to sleep waits until the firmware update \(installing\) has finished/)).to.equal(
+                true,
+            );
+            await env.run(20 * 60000); // longer than the normal 15 min wait
+            expect(env.sleeps).to.equal(0);
+            env.machine.update = null;
+            env.machine.status = 'idle';
+            await env.run(10000);
+            expect(env.sleeps).to.equal(1);
+        });
+
+        it('gives up putting to sleep if the update does not finish within 60 min', async () => {
+            const env = setup([{ days: 'daily', time: '06:30', keepAwake: true, duration: 10, sleepAfter: true }]);
+            await env.run(30 * 60000);
+            env.machine.update = 'installing';
+            await env.run(75 * 60000);
+            expect(has(env, /not put to sleep, firmware update still in progress after 60 min/)).to.equal(true);
+            env.machine.update = null;
+            await env.run(60000);
+            expect(env.sleeps).to.equal(0);
+        });
+    });
 });
