@@ -57,7 +57,7 @@ and known issues are described in the [English documentation](https://github.com
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### 0.7.0 (2026-12-28)
+### 0.6.1 (2026-12-28)
 * (brewtalist) firmware update: while the machine downloads or installs an update, no command is sent; wake-up times wait at most 10 min, keeping warm pauses, cup tray requests are sent afterwards, manual commands are rejected with a warning
 * (brewtalist) new states status.waterEmpty (water tank empty) and status.fault (fault, restart needed), with a line in the log
 * (brewtalist) log level debug: changes of the cup tray heating, the active profile, the update phase and the preheating progress (in steps); log level silly: raw data of the machine
