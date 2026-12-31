@@ -122,7 +122,7 @@ Older changes (published as iobroker.maro-community) are listed in [CHANGELOG_OL
 ## License
 MIT License
 
-Copyright (c) 2026 brewtalist <brewtalist@hiddessen.de>
+Copyright (c) 2026-2027 brewtalist <brewtalist@hiddessen.de>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
